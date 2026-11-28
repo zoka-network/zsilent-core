@@ -298,6 +298,12 @@ class ZSilentAppState(
      * usuario inicia sesion.
      */
     private var syncOnlyNodeRunning = false
+    /**
+     * La dirección a la que le paga el Stratum del nodo que arrancó antes del
+     * login, o null si ese nodo arrancó solo-sincronizar. Con la misma wallet
+     * al iniciar sesión, el nodo sigue sin reiniciarse.
+     */
+    private var preLoginStratumPayout: String? = null
     private var lastMiningThreads = 0
     /** Cortas que el nodo de esta sesión ya conoce (ver [autoPublishShortAddresses]). */
     private val autoPublishedShorts: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -1280,16 +1286,17 @@ class ZSilentAppState(
     }
 
     /**
-     * Arranca el nodo en modo solo-sincronizar mientras el usuario sigue en el
-     * login.
+     * Arranca el nodo mientras el usuario sigue en el login.
      *
      * Bajar bloques no necesita claves, asi que no hay motivo para esperar la
-     * contrasena: el nodo descarga y valida la cadena, y cuando el usuario
-     * inicia sesion `maybeAutoStartNode` lo reinicia en modo completo (wallet
-     * y minado).
+     * contrasena: el nodo descarga y valida la cadena. Con el Stratum
+     * encendido, ademas lo abre con la direccion de cobro de la wallet por
+     * defecto (publica, guardada en el setup): XMRig vuelve a minar apenas se
+     * abre ZSilent, sin esperar el login. Si no, arranca solo-sincronizar y
+     * `maybeAutoStartNode` lo reinicia en modo completo al iniciar sesion.
      *
-     * No se toca ninguna wallet: no se desbloquea, no se crea y la contrasena
-     * ni siquiera viaja al proceso hijo.
+     * No se toca ninguna wallet: no se desbloquea, no se crea y ninguna
+     * contrasena viaja al proceso hijo (el nodo v2 nunca la recibe).
      */
     private fun maybeStartSyncOnlyNode() {
         val snapshot = _uiState.value
@@ -1302,17 +1309,30 @@ class ZSilentAppState(
         // sobre la misma base se pelean por el lock de RocksDB.
         if (snapshot.mining.running) return
 
+        val payout = resolveActiveWalletAddress(snapshot).trim()
+        val stratumBind = if (snapshot.stratumEnabled && payout.isZokaAddress()) {
+            ZokaNetworkConfig.stratumBind(snapshot.stratumAllowLan)
+        } else {
+            ""
+        }
+        val mining = stratumBind.isNotBlank()
         appendLog(
             RuntimeLog(
                 "node",
-                "Starting block sync before login (no wallet opened). Mining and private scanning stay off until the wallet session starts."
+                if (mining) {
+                    "Starting the node before login with the Stratum open: XMRig can mine right away. The wallet stays closed until you unlock it."
+                } else {
+                    "Starting block sync before login (no wallet opened). Mining and private scanning stay off until the wallet session starts."
+                }
             )
         )
         syncOnlyNodeRunning = true
+        preLoginStratumPayout = payout.takeIf { mining }
         scope.launch {
             val torProxy = if (snapshot.torEnabled) {
                 startTorClient() ?: run {
                     syncOnlyNodeRunning = false
+                    preLoginStratumPayout = null
                     return@launch
                 }
             } else {
@@ -1320,13 +1340,14 @@ class ZSilentAppState(
             }
             nodeController.start(
                 password = "",
-                address = "",
+                address = if (mining) payout else "",
                 network = ZokaNetworkConfig.Network,
                 autoMine = false,
                 torProxy = torProxy,
                 torOnly = snapshot.torOnly,
                 manualPeers = snapshot.manualPeers,
-                syncOnly = true
+                syncOnly = !mining,
+                stratumBind = stratumBind
             )
         }
     }
@@ -1343,6 +1364,16 @@ class ZSilentAppState(
         // estan en la base y no se vuelven a pedir.
         if (syncOnlyNodeRunning) {
             syncOnlyNodeRunning = false
+            val minedTo = preLoginStratumPayout
+            preLoginStratumPayout = null
+            // El nodo de antes del login ya tiene el Stratum abierto y le paga a
+            // esta misma wallet: reiniciarlo solo cortaria a XMRig.
+            if (minedTo != null && snapshot.stratumEnabled && nodeController.ownsRunningProcess() &&
+                minedTo == resolveActiveWalletAddress(snapshot).trim()
+            ) {
+                appendLog(RuntimeLog("node", "Wallet session started: the node already runs the Stratum for this wallet, so it keeps running."))
+                return
+            }
             appendLog(RuntimeLog("node", "Wallet session started: restarting the node with the wallet open."))
             scope.launch {
                 runCatching { stopNode() }
