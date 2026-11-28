@@ -24,8 +24,10 @@ import com.zsilent.core.rpc.V2Peers
 import com.zsilent.core.rpc.V2Status
 import com.zsilent.core.rpc.ZokaRpcClient
 import com.zsilent.core.rpc.toSyncStatus
+import com.zsilent.core.services.XmrigDetection
 import com.zsilent.core.services.ZokaCli
 import com.zsilent.core.ui.screens.DashboardScreen
+import com.zsilent.core.ui.screens.DefenderNotice
 import com.zsilent.core.ui.screens.MiningScreen
 import com.zsilent.core.ui.screens.NodeScreen
 import com.zsilent.core.ui.screens.PrivacyScreen
@@ -123,6 +125,17 @@ class QuanticV2ScreensScreenshotsTest {
             shot(dir, "v2-nodo-$theme", dark) { NodeScreen(ui, appState) }
             shot(dir, "v2-mineria-$theme", dark) { MiningScreen(ui, appState) }
             shot(dir, "v2-stratum-$theme", dark) { StratumScreen(ui, appState) }
+            // El aviso de Defender, frenado y ya permitido.
+            shot(dir, "v2-defender-$theme", dark) {
+                val stopped = XmrigDetection(
+                    threatId = 2147978346, name = "Trojan:Win64/HashvaultMiner.A", epochSeconds = 1_795_486_434,
+                    path = "C:\\Users\\miner\\Desktop\\xmrig-6.25.0\\xmrig.exe", allowed = false
+                )
+                Column(Modifier.width(940.dp).padding(24.dp)) {
+                    DefenderNotice(stopped)
+                    DefenderNotice(stopped.copy(allowed = true))
+                }
+            }
             shot(dir, "v2-privacidad-$theme", dark) { PrivacyScreen(ui, appState) }
             shot(dir, "v2-ajustes-$theme", dark) { SettingsScreen(ui, appState) }
             // A full address and a view key, as long as the real ones, in a
