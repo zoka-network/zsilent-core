@@ -131,7 +131,11 @@ data class PeerInfo(
     @SerialName("peer_id")
     val peerId: String = "",
     val transport: String = "unknown",
-    val address: String? = null
+    val address: String? = null,
+    /** La semilla de Zoka que es (`seed1`…), o null si es otro nodo. */
+    val seed: String? = null,
+    /** La punta que informó, si la sesión la abrió este nodo. */
+    val height: Long? = null
 )
 
 @Serializable

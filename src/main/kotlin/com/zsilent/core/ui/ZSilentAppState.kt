@@ -2579,7 +2579,9 @@ class ZSilentAppState(
         // same snapshot feeds both the bootstrap-online and serverless paths;
         // a failed request leaves the last successful UI value untouched.
         val localSync = localV2?.toSyncStatus()
-        val localPeers = localV2?.toPeers()
+        // Quiénes son (nodo 5.1.4 o posterior); sin `/peers`, solo los números.
+        val localPeerList = if (localV2 != null) runCatching { localRpc.peerList() }.getOrNull() else null
+        val localPeers = localV2?.toPeers()?.let { counts -> localPeerList?.let { counts.copy(peers = it) } ?: counts }
         // El Stratum se muestra solo si el usuario lo encendio.
         val stratumWanted = localRpcOnline && snapshot.stratumEnabled
         val localStratum = if (stratumWanted) localV2?.stratum else null
