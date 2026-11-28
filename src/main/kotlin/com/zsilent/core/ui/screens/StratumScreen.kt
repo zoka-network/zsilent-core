@@ -231,7 +231,14 @@ private fun StratumStateBanner(ui: ZSilentUiState, state: StratumScreenState, ap
                     ?.let { "The node could not open the Stratum: $it" }
                     ?: ("The node is running without the Stratum: it is older than 3.0.2, or it " +
                         "did not get the option. Check Logs.")
-                StratumScreenState.Ready -> "Listening. Start XMRig with the line below."
+                // El nodo no le da trabajo a XMRig hasta estar al día (5.1.3):
+                // mientras baja la cadena, XMRig ve el motivo y reintenta.
+                StratumScreenState.Ready -> if (ui.networkSynced || ui.networkHeight <= 0) {
+                    "Listening. Start XMRig with the line below."
+                } else {
+                    "Listening. The node is still downloading the chain (block ${ui.chainHeight} of " +
+                        "${ui.networkHeight}): XMRig gets work as soon as it is in step with the network."
+                }
                 StratumScreenState.Mining -> "XMRig is connected and mining against your node."
             }
         )
