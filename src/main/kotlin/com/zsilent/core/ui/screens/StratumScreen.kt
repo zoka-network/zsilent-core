@@ -18,12 +18,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zsilent.core.config.ZokaNetworkConfig
 import com.zsilent.core.models.ServiceStatus
+import com.zsilent.core.services.DefenderXmrig
+import com.zsilent.core.services.XmrigDetection
 import com.zsilent.core.ui.ZSilentAppState
 import com.zsilent.core.ui.ZSilentUiState
 import com.zsilent.core.ui.components.CopyButton
@@ -42,6 +47,13 @@ import com.zsilent.core.ui.onboarding.NoirScreenShell
 import com.zsilent.core.ui.theme.ZTheme
 import java.net.Inet4Address
 import java.net.NetworkInterface
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 /**
  * Stratum: XMRig, u otro minero `rx/0`, mina contra el nodo de esta PC.
@@ -61,6 +73,19 @@ fun StratumScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
     LaunchedEffect(shortAddress, ui.localRpcOnline) {
         if (shortAddress != null && ui.localRpcOnline) appState.refreshShortAddressPublished()
     }
+    // Si Defender frenó a XMRig: se mira cada 20 s mientras el Stratum está
+    // encendido y esta pantalla abierta. Solo lee Defender.
+    var detection by remember { mutableStateOf<XmrigDetection?>(null) }
+    LaunchedEffect(ui.stratumEnabled) {
+        if (!ui.stratumEnabled || !DefenderXmrig.supported) {
+            detection = null
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            detection = withContext(Dispatchers.IO) { DefenderXmrig.lastDetection() }
+            delay(20_000)
+        }
+    }
 
     NoirScreenShell(
         eyebrow = "Mining",
@@ -68,6 +93,8 @@ fun StratumScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
         subtitle = "Let XMRig mine against your own node. Every block a miner finds pays the address it logs in with."
     ) {
         StratumStateBanner(ui, state, appState)
+        // Con XMRig conectado no hay nada que avisar.
+        detection?.takeIf { (ui.stratum?.miners ?: 0) == 0 }?.let { DefenderNotice(it) }
 
         val status = ui.stratum
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -101,8 +128,9 @@ fun StratumScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
                 )
                 HintText(
                     "Antivirus programs, Windows Defender included, flag CPU miners such as XMRig as a " +
-                        "threat and stop them. Whether to allow it is your call; if you do, use a copy from " +
-                        "the official site and allow only that folder."
+                        "threat and stop them. Whether to allow it is your call: if Defender stops XMRig, " +
+                        "this screen says so and opens Windows Security for you. ZSilent never changes " +
+                        "your antivirus."
                 )
                 HintText(
                     "This is solo mining through your node, not a shared pool: a block pays its whole " +
@@ -211,6 +239,47 @@ private fun StratumStateBanner(ui: ZSilentUiState, state: StratumScreenState, ap
             HintText(
                 "Open to your local network: other PCs connect to this PC's local address. The first " +
                     "time, Windows asks whether zoka.exe may accept connections; allow private networks only."
+            )
+        }
+    }
+}
+
+/**
+ * Windows Defender frenó a XMRig: qué, cuándo y desde qué archivo, y un botón
+ * que abre Seguridad de Windows en el historial de protección. El permiso lo
+ * da el usuario allí; ZSilent nunca cambia Defender.
+ */
+@Composable
+internal fun DefenderNotice(detection: XmrigDetection) {
+    val time = remember(detection.epochSeconds) {
+        DateTimeFormatter.ofPattern("HH:mm")
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochSecond(detection.epochSeconds))
+    }
+    val threat = detection.name.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+    Panel(title = "Windows Defender stopped XMRig", meta = "at $time") {
+        if (detection.allowed) {
+            Pill("allowed", ZTone.On)
+            HintText(
+                "You allowed it. Start XMRig again with the line below; this notice goes away when it " +
+                    "connects."
+            )
+        } else {
+            HintText("Windows Defender stopped XMRig$threat at $time. It treats every CPU miner as a threat.")
+            if (detection.path.isNotBlank()) KeyValueRow("File", detection.path)
+            HintText(
+                "If this is the copy you got from XMRig's official releases, allow it: open the XMRig " +
+                    "entry in Protection history and choose Actions > Allow on device (or Allow). If it " +
+                    "only offers Restore, restore it, then choose Allow on device in the new entry that " +
+                    "appears."
+            )
+            ZButton(onClick = { DefenderXmrig.openProtectionHistory() }, variant = ZButtonVariant.Accent) {
+                ZButtonText("Open Windows Security")
+            }
+            HintText(
+                "ZSilent never changes your antivirus: the permission is yours, and it applies to that " +
+                    "detection on the whole computer. To undo it: Virus & threat protection > Allowed " +
+                    "threats > Don't allow."
             )
         }
     }
