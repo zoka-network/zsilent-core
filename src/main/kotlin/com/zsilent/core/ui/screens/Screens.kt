@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import com.zsilent.core.config.ZokaNetworkConfig
 import com.zsilent.core.models.AppSection
 import com.zsilent.core.models.LocalWallet
+import com.zsilent.core.models.PeerInfo
 import com.zsilent.core.models.SeedWordCount
 import com.zsilent.core.models.SendResult
 import com.zsilent.core.models.ServiceStatus
@@ -2014,6 +2015,17 @@ fun NodeScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
  * Se conserva el desglose Tor/directo/total, que el prototipo no tiene y que
  * dice de un vistazo si estas saliendo por onion o en claro.
  */
+/** Quién es un par: una semilla de Zoka (por el manifiesto del nodo) u otro nodo, y su punta. */
+internal fun peerWho(peer: PeerInfo): String {
+    val who = when {
+        peer.seed == "pinned" -> "Pinned peer"
+        peer.seed != null -> "Zoka · ${peer.seed}"
+        peer.transport == "outbound" || peer.transport == "inbound" -> "Not Zoka"
+        else -> peer.address ?: "—"
+    }
+    return peer.height?.let { "$who · tip $it" } ?: who
+}
+
 @Composable
 private fun NodePeerTable(ui: ZSilentUiState) {
     val scheme = MaterialTheme.colorScheme
@@ -2038,7 +2050,7 @@ private fun NodePeerTable(ui: ZSilentUiState) {
                 EmptyState(
                     if (ui.localConnectedPeers > 0) "${ui.localConnectedPeers} session(s) open"
                     else if (ui.localRpcOnline) "No connected peers yet" else "Node offline",
-                    sub = if (ui.localConnectedPeers > 0) "The node reports how many sessions it holds, not who they are."
+                    sub = if (ui.localConnectedPeers > 0) "This node reports how many sessions it holds, not who they are (it lists them from 5.1.4 on)."
                           else if (ui.localRpcOnline) "Dialing the seeds over iroh."
                           else "Start the node to see connected peers."
                 )
@@ -2048,7 +2060,7 @@ private fun NodePeerTable(ui: ZSilentUiState) {
                 Modifier.fillMaxWidth().padding(horizontal = ZTheme.spacing.panel, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                listOf("ENDPOINT" to 3f, "TRANSPORT" to 1.2f, "ADDRESS" to 2f).forEach { (label, w) ->
+                listOf("ENDPOINT" to 3f, "SESSION" to 1.2f, "WHO" to 2f).forEach { (label, w) ->
                     Text(label, modifier = Modifier.weight(w), style = ZTheme.text.fieldLabel, color = scheme.onSurfaceVariant)
                 }
                 Box(Modifier.width(40.dp))
@@ -2063,16 +2075,20 @@ private fun NodePeerTable(ui: ZSilentUiState) {
                     Truncate(peer.peerId, head = 14, tail = 6, modifier = Modifier.weight(3f), color = scheme.onSurface)
                     Box(Modifier.weight(1.2f)) {
                         Pill(
-                            peer.transport,
+                            when (peer.transport) {
+                                "outbound" -> "out"
+                                "inbound" -> "in"
+                                else -> peer.transport
+                            },
                             when (peer.transport.lowercase()) {
-                                "tor" -> ZTone.Info
-                                "direct" -> ZTone.Default
+                                "inbound", "tor" -> ZTone.Info
+                                "outbound", "direct" -> ZTone.Default
                                 else -> ZTone.Off
                             }
                         )
                     }
                     Text(
-                        peer.address ?: "—",
+                        peerWho(peer),
                         modifier = Modifier.weight(2f),
                         style = ZTheme.text.mono,
                         color = scheme.onSurfaceVariant,

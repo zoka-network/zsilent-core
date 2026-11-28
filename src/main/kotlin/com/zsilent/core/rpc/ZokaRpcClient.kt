@@ -9,6 +9,7 @@ import com.zsilent.core.models.MempoolTransaction
 import com.zsilent.core.models.NodeStats
 import com.zsilent.core.models.NodeSyncStatus
 import com.zsilent.core.models.PendingPrivateTransfers
+import com.zsilent.core.models.PeerInfo
 import com.zsilent.core.models.PeerTransportCounts
 import com.zsilent.core.models.PeersResponse
 import com.zsilent.core.models.PrivateTxLookup
@@ -60,6 +61,20 @@ class ZokaRpcClient(val baseUrl: String) {
 
     // Only counts: the v2 node does not list its peers.
     suspend fun peers(): PeersResponse = status().toPeers()
+
+    /**
+     * `GET /peers` (nodo 5.1.4 o posterior): con quién tiene sesión el nodo,
+     * con las semillas de Zoka nombradas. Un nodo anterior no lo tiene: null,
+     * y la tabla de pares sigue mostrando solo los números.
+     */
+    suspend fun peerList(): List<PeerInfo>? {
+        require(baseUrl.isNotBlank()) { "RPC URL is not configured" }
+        val response = client.get("$baseUrl/peers")
+        if (!response.status.isSuccess()) return null
+        val list = codec.decodeFromString<V2PeerList>(response.bodyAsText())
+        return list.outbound.map { PeerInfo(peerId = it.id, transport = "outbound", seed = it.seed, height = it.height) } +
+            list.inbound.map { PeerInfo(peerId = it.id, transport = "inbound", seed = it.seed) }
+    }
 
     /** Los pagos del mempool del nodo: el v2 los cuenta, sin hashes que mostrar. */
     suspend fun pendingPrivateTransfers(): PendingPrivateTransfers =
@@ -272,6 +287,22 @@ internal fun V2Status.toSyncStatus(nowSeconds: Long = System.currentTimeMillis()
 // The node reaches its peers over iroh, directly or through a relay, or only
 // over Tor in Tor mode; it reports counts only. "Direct" carries the sessions it opened and
 // "other" the ones opened to it, which is how the screens label them.
+/** `GET /peers` del nodo 5.1.4. */
+@Serializable
+internal data class V2PeerList(
+    val outbound: List<V2ListedPeer> = emptyList(),
+    val inbound: List<V2ListedPeer> = emptyList(),
+    val handshakes: Long = 0
+)
+
+@Serializable
+internal data class V2ListedPeer(
+    val id: String,
+    val height: Long? = null,
+    val seed: String? = null,
+    val sessions: Long = 1
+)
+
 internal fun V2Status.toPeers() = PeersResponse(
     connectedPeers = peers.connected,
     byTransport = PeerTransportCounts(direct = peers.outbound, other = peers.inbound)

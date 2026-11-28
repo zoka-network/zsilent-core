@@ -17,6 +17,7 @@ import com.zsilent.core.core.mining.MiningController
 import com.zsilent.core.core.node.NodeController
 import com.zsilent.core.core.storage.SetupStore
 import com.zsilent.core.models.LocalWallet
+import com.zsilent.core.models.PeerInfo
 import com.zsilent.core.models.NodeStats
 import com.zsilent.core.models.ServiceStatus
 import com.zsilent.core.models.StratumStatus
@@ -102,6 +103,12 @@ class QuanticV2ScreensScreenshotsTest {
             peerDirectCount = 2,
             stratumEnabled = true,
             stratum = status.stratum,
+            // Lo que lista `GET /peers` (nodo 5.1.4): dos semillas y un nodo de afuera.
+            peers = listOf(
+                PeerInfo(peerId = "8aa55aa80f94d0c87b9e5afa46286b22fd5c7f81299dc405cb23758a9393d54c", transport = "outbound", seed = "seed2", height = 1_284),
+                PeerInfo(peerId = "ce70a5606d0307edf2d9528192b6e316217ecedf5ce00dcea585767240c5dd8d", transport = "outbound", seed = "seed3", height = 1_284),
+                PeerInfo(peerId = "a7641418a1c0ffee00112233445566778899aabbccddeeff0011223344556677", transport = "inbound")
+            ),
             nodeSyncStatus = status.toSyncStatus(nowSeconds = 1_792_600_030L),
             stats = NodeStats(
                 height = status.height,
