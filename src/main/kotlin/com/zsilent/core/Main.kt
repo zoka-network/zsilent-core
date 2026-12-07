@@ -266,7 +266,8 @@ private fun rememberZSilentAppState(): ZSilentAppState {
         ZokaNetworkConfig.load(cli.projectRoot, cli.resourcesRoot)
     }
     val networkRpc = remember(networkSettings.remoteRpcUrl) { ZokaRpcClient(networkSettings.remoteRpcUrl) }
-    val localRpc = remember(networkSettings.localRpcUrl) { ZokaRpcClient(networkSettings.localRpcUrl) }
+    // Sigue al nodo de ZSilent aunque se mude de puerto (`LocalApiPort`).
+    val localRpc = remember(networkSettings.localRpcUrl) { ZokaRpcClient { ZokaNetworkConfig.LocalRpcUrl } }
     val nodeController = remember { NodeController(cli) }
     val miningController = remember(cli, localRpc) { MiningController(cli, localRpc) }
     return remember {

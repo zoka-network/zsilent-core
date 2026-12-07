@@ -24,7 +24,18 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-class ZokaRpcClient(val baseUrl: String) {
+/**
+ * Cliente HTTP de la API de un nodo.
+ *
+ * La dirección se lee en cada pedido: el nodo de ZSilent puede mudarse de
+ * puerto si el configurado está ocupado (`LocalApiPort`).
+ */
+class ZokaRpcClient(private val address: () -> String) {
+    constructor(baseUrl: String) : this({ baseUrl })
+
+    val baseUrl: String
+        get() = address()
+
     private val codec = Json {
         ignoreUnknownKeys = true
         isLenient = true
