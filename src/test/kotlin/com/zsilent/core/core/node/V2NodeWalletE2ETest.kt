@@ -104,4 +104,87 @@ class V2NodeWalletE2ETest {
             ZokaNetworkConfig.configure(ZokaNetworkSettings())
         }
     }
+
+    /**
+     * Otro programa tiene el puerto de la API: el nodo de ZSilent se muda y
+     * la app lo sigue, sin leer al otro.
+     *
+     * El 6/12/2026 fue el nodo atrasado de un exchange de prueba en el 9140.
+     * Acá el otro programa es un servidor que contesta un `/status` falso.
+     */
+    @Test
+    fun with_the_api_port_taken_the_node_moves_and_the_app_follows_it() {
+        if (zokaBin.isBlank()) return
+        val home = Files.createTempDirectory("zsilent-v2-e2e-port").toFile()
+        val stranger = com.sun.net.httpserver.HttpServer.create(
+            java.net.InetSocketAddress("127.0.0.1", 0), 0
+        )
+        stranger.createContext("/status") { exchange ->
+            val body = """{"chain_id":"someone-else","height":65}""".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        stranger.start()
+        val taken = stranger.address.port
+        ZokaNetworkConfig.configure(
+            ZokaNetworkSettings(
+                network = "regtest",
+                chainId = ZokaNetworkConfig.QUANTIC_REGTEST_CHAIN_ID,
+                localRpcUrl = "http://127.0.0.1:$taken"
+            )
+        )
+        val cli = ZokaCli(
+            zoka = File(zokaBin),
+            zokahd = null,
+            projectRoot = home,
+            resourcesRoot = null,
+            trustedSetupDir = null,
+            dataRoot = home
+        )
+        val wallets = WalletService(cli)
+        val node = NodeController(cli)
+        // Como en la app: el cliente lee la dirección en cada pedido.
+        val rpc = ZokaRpcClient { ZokaNetworkConfig.LocalRpcUrl }
+        val password = "a1-segura"
+        try {
+            runBlocking {
+                val alice = wallets.createWallet("alice", password.toCharArray(), 24)
+                node.start(password = "", address = alice.address, network = "regtest")
+
+                val moved = ZokaNetworkConfig.LocalRpcUrl
+                val port = moved.substringAfterLast(':').toInt()
+                assertTrue(port != taken, moved)
+                assertEquals("http://127.0.0.1:$taken", ZokaNetworkConfig.ConfiguredLocalRpcUrl)
+                val notice = node.apiNotice.value.orEmpty()
+                assertTrue("Port $taken is in use by another program" in notice, notice)
+
+                val status = withTimeout(90_000) {
+                    var seen = runCatching { rpc.status() }.getOrNull()
+                    while (seen == null || seen.height < 1) {
+                        delay(500)
+                        seen = runCatching { rpc.status() }.getOrNull()
+                    }
+                    seen
+                }
+                // Es el nodo de ZSilent, no el otro programa.
+                assertEquals(ZokaNetworkConfig.QUANTIC_REGTEST_CHAIN_ID, status.chainId)
+                assertTrue(node.ownsRunningProcess())
+                // Las wallets también van al puerto nuevo.
+                assertEquals(5_000_000_000_000L, wallets.balance(alice.address, password.toCharArray()).balanceAtoms)
+                // Y el otro programa sigue ahí, sin tocar.
+                val other = ZokaRpcClient("http://127.0.0.1:$taken")
+                try {
+                    assertEquals("someone-else", other.status().chainId)
+                } finally {
+                    other.close()
+                }
+            }
+        } finally {
+            node.stop()
+            rpc.close()
+            stranger.stop(0)
+            ZokaNetworkConfig.useLocalRpcUrl(null)
+            ZokaNetworkConfig.configure(ZokaNetworkSettings())
+        }
+    }
 }
