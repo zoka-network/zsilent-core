@@ -104,8 +104,27 @@ object ZokaNetworkConfig {
     /** Lowercase compact form for status pills ("quantic testnet"). */
     val ShortName: String
         get() = shortName(current.chainId, current.network)
-    val LocalRpcUrl: String
+    /** La API local configurada: el 9140, salvo que el manifiesto o el entorno digan otra. */
+    val ConfiguredLocalRpcUrl: String
         get() = current.localRpcUrl.ifBlank { DEFAULT_LOCAL_API }
+
+    /**
+     * Donde escucha de verdad el nodo de ZSilent.
+     *
+     * Es la configurada, salvo que estuviera ocupada por otro programa al
+     * lanzar el nodo (`LocalApiPort`): entonces es la que eligió
+     * `NodeController`, y la usan la pantalla, las wallets y el minero.
+     */
+    val LocalRpcUrl: String
+        get() = movedLocalRpcUrl ?: ConfiguredLocalRpcUrl
+
+    @Volatile
+    private var movedLocalRpcUrl: String? = null
+
+    /** La API en la que se lanzó el nodo; la configurada (o `null`) deja de mudarla. */
+    fun useLocalRpcUrl(url: String?) {
+        movedLocalRpcUrl = url?.trim()?.trimEnd('/')?.takeIf { it.isNotBlank() && it != ConfiguredLocalRpcUrl.trimEnd('/') }
+    }
     val RemoteRpcUrl: String
         get() = current.remoteRpcUrl
     val CliRemoteRpcUrl: String

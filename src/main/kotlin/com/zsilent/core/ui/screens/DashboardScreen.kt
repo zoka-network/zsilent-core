@@ -318,6 +318,11 @@ internal fun dashboardRuntimeSummary(
         if (ui.nodeStatus == ServiceStatus.Error) {
             add(DashboardAlert("Node needs attention", "The managed node entered an error state. Open Node and Logs for the current diagnostic.", ZTone.Err))
         }
+        // Informativo: el nodo anda bien en el otro puerto, así que no baja la
+        // salud del tablero.
+        ui.nodeApiNotice?.takeIf { it.isNotBlank() }?.let { notice ->
+            add(DashboardAlert("Node moved to another port", notice, ZTone.Info))
+        }
         if (ui.miningStatus == ServiceStatus.Error || !ui.miningDiagnostic.isNullOrBlank()) {
             add(DashboardAlert("Mining needs attention", ui.miningDiagnostic?.takeIf { it.isNotBlank() } ?: "The miner entered an error state.", ZTone.Err))
         }

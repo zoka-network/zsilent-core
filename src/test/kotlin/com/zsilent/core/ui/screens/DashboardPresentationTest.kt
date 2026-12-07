@@ -9,6 +9,7 @@ import com.zsilent.core.models.ServiceStatus
 import com.zsilent.core.models.WalletHistory
 import com.zsilent.core.models.WalletHistoryEntry
 import com.zsilent.core.ui.ZSilentUiState
+import com.zsilent.core.ui.components.ZTone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -99,6 +100,19 @@ class DashboardPresentationTest {
             now
         )
         assertEquals(DashboardHealth.Monitoring, stale.health)
+    }
+
+    @Test
+    fun a_node_moved_to_another_port_is_shown_without_lowering_health() {
+        val now = 50_000L
+        val notice = "Port 9140 is in use by another program, so ZSilent's node listens on 127.0.0.1:9141. " +
+            "ZSilent reads only its own node; the other program keeps working."
+        val summary = dashboardRuntimeSummary(healthyState(now).copy(nodeApiNotice = notice), now)
+
+        assertEquals(DashboardHealth.Healthy, summary.health)
+        val alert = summary.alerts.single { it.title == "Node moved to another port" }
+        assertEquals(notice, alert.detail)
+        assertEquals(ZTone.Info, alert.tone)
     }
 
     @Test

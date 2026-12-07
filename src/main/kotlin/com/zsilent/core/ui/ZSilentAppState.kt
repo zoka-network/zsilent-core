@@ -222,6 +222,8 @@ data class ZSilentUiState(
     val nodeKeyId: String = "",
     val networkRpcUrl: String = ZokaNetworkConfig.RemoteRpcUrl,
     val localRpcUrl: String = ZokaNetworkConfig.LocalRpcUrl,
+    /** El puerto de la API estaba ocupado por otro programa y el nodo se mudó (`LocalApiPort`). */
+    val nodeApiNotice: String? = null,
     val bootstrapPeer: String = ZokaNetworkConfig.BootstrapMultiaddr,
     val syncStatusMessage: String = "Waiting for network status.",
     // Last real response from the local node's /sync/status endpoint. It is
@@ -2544,8 +2546,18 @@ class ZSilentAppState(
         val snapshot = _uiState.value
         // Una sola lectura de `/status` del nodo v2 por ciclo: de ahí salen la
         // altura, la sincronización, los pares y el Stratum.
-        val localV2 = runCatching { localRpc.status() }.getOrNull()
+        // Solo del nodo que lanzó ZSilent. Lo que responda en ese puerto sin
+        // un nodo nuestro vivo es otro programa (el 6/12/2026, el nodo
+        // atrasado de un exchange de prueba), y mostrarlo como propio dejaba
+        // la altura y los saldos viejos toda la noche.
+        val ownNode = nodeController.ownsRunningProcess()
+        val localV2 = if (ownNode) runCatching { localRpc.status() }.getOrNull() else null
         if (localV2 != null) update { it.copy(nodeV2 = localV2) }
+        val apiUrl = ZokaNetworkConfig.LocalRpcUrl
+        val apiNotice = nodeController.apiNotice.value
+        if (snapshot.localRpcUrl != apiUrl || snapshot.nodeApiNotice != apiNotice) {
+            update { it.copy(localRpcUrl = apiUrl, nodeApiNotice = apiNotice) }
+        }
         val localStats = localV2?.toStats()
         val localRpcHeight = localStats?.height
         val mayReadDbDirectly = localRpcHeight == null &&

@@ -196,6 +196,10 @@ class NodeController(private val cli: ZokaCli) {
     private val _logs = MutableSharedFlow<RuntimeLog>(extraBufferCapacity = 256)
     val logs: SharedFlow<RuntimeLog> = _logs
 
+    /** El aviso de que el puerto de la API estaba ocupado y el nodo se mudó, o `null`. */
+    private val _apiNotice = MutableStateFlow<String?>(null)
+    val apiNotice: StateFlow<String?> = _apiNotice
+
     fun start(
         password: String,
         address: String = "",
@@ -268,13 +272,21 @@ class NodeController(private val cli: ZokaCli) {
             _logs.tryEmit(RuntimeLog("node", "Cannot prepare the node identity: ${sanitize(it.message ?: "unknown error")}", level = LogLevel.Error))
             return
         }
+        // Si otro programa tiene el puerto de la API (el 9140), el nodo de
+        // ZSilent escucha en otro libre en vez de caerse y dejar a la pantalla
+        // leyendo un nodo ajeno. Se elige en cada arranque, también en los
+        // reinicios automáticos.
+        val api = LocalApiPort.choose(ZokaNetworkConfig.ConfiguredLocalRpcUrl)
+        ZokaNetworkConfig.useLocalRpcUrl(api.url)
+        _apiNotice.value = api.notice
+        api.notice?.let { _logs.tryEmit(RuntimeLog("node", it, level = LogLevel.Warning)) }
         val command = mutableListOf(
             "quantic-pq-node",
             "serve",
             "--network", network,
             "--db", File(nodeDir, "db").absolutePath,
             "--identity", File(nodeDir, "node.identity").absolutePath,
-            "--api", ZokaNetworkConfig.LocalRpcUrl.removePrefix("http://").trimEnd('/'),
+            "--api", api.bind,
             "--descriptor-out", descriptor.absolutePath
         )
         // XMRig mina contra este nodo: cada bloque le paga a la dirección con la
