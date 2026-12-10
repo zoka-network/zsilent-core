@@ -62,7 +62,9 @@ class ZokaNetworkConfigDisplayTest {
         assertEquals("quantic mainnet", ZokaNetworkConfig.shortName(mainnet, "mainnet"))
         assertFalse(ZokaNetworkConfig.isTestnet(mainnet, "mainnet"))
         assertEquals("mainnet", ZokaNetworkConfig.networkForChain(mainnet))
-        assertEquals("zq2", ZokaNetworkConfig.addressPrefix("mainnet"))
+        // Una sola dirección pública, ZQ… de 63 caracteres; la larga, ZQKEY… (9/12/2026).
+        assertEquals("ZQ", ZokaNetworkConfig.addressPrefix("mainnet"))
+        assertEquals("ZQKEY", ZokaNetworkConfig.fullPrefix("mainnet"))
         assertTrue(ZokaNetworkConfig.isTestnet(ZokaNetworkConfig.ZENITH_CHAIN_ID, "mainnet"))
         assertEquals("zqregtest2", ZokaNetworkConfig.addressPrefix("regtest"))
         assertEquals("regtest", ZokaNetworkConfig.networkForChain(ZokaNetworkConfig.QUANTIC_REGTEST_CHAIN_ID))

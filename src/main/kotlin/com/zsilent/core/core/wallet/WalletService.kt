@@ -252,7 +252,7 @@ class WalletService(private val cli: ZokaCli) {
         FeeEstimate(
             amount = amount.trim(),
             priority = "fixed",
-            fee = "${formatZka(reply.feeAtoms ?: MIN_FEE_ATOMS)} ZKA",
+            fee = "${formatZka(reply.feeAtoms ?: MIN_FEE_ATOMS)} ${ZokaNetworkConfig.Ticker}",
             maxSendableAtoms = reply.maxSendableAtoms,
             problem = reply.reason.takeIf { !reply.enough }
         )
@@ -460,17 +460,22 @@ class WalletService(private val cli: ZokaCli) {
     }
 
     /**
-     * La forma corta canónica de una dirección completa, corta o de un
-     * exchange, sin abrir ninguna wallet: de ella sale el Zoka ID del
-     * destinatario (docs/ZOKA-ID.md del nodo). Null si no es una dirección.
+     * De qué sale el Zoka ID del destinatario (docs/ZOKA-ID.md del nodo), sin
+     * abrir ninguna wallet: en la testnet, la corta canónica de una dirección
+     * completa, corta o de un exchange; en la mainnet, la dirección entera con
+     * su código de cliente (`zoka_id_input` de `parse-address`), así un código
+     * cambiado cambia el ID. Null si no es una dirección.
      */
-    suspend fun shortAddressOf(text: String, network: String = ZokaNetworkConfig.Network): String? =
+    suspend fun zokaIdInputOf(text: String, network: String = ZokaNetworkConfig.Network): String? =
         withContext(Dispatchers.IO) {
             val trimmed = text.trim()
             if (trimmed.isEmpty()) return@withContext null
             runCatching {
                 val reply: QwParsedAddress = runJson(quanticArgs("parse-address", network) + listOf("--address", trimmed), null)
-                reply.shortAddress?.takeIf { reply.valid && it.isNotBlank() }
+                // Un nodo anterior a la mainnet no trae `zoka_id_input`: en la
+                // testnet es la corta, la misma de siempre.
+                (reply.zokaIdInput?.takeIf { it.isNotBlank() } ?: reply.shortAddress)
+                    ?.takeIf { reply.valid && it.isNotBlank() }
             }.getOrNull()
         }
 
@@ -679,6 +684,7 @@ private data class QwParsedAddress(
     val valid: Boolean = false,
     val kind: String? = null,
     @SerialName("short_address") val shortAddress: String? = null,
+    @SerialName("zoka_id_input") val zokaIdInput: String? = null,
 )
 
 @Serializable

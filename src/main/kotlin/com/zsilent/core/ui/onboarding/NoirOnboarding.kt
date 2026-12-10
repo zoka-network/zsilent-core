@@ -818,9 +818,14 @@ fun WelcomeStepNoir() {
         QuanticWordmark(style = ZTheme.text.brandHero)
         QuanticTagline()
         ScreenBody(
-            "Create, restore and protect your wallet locally on the Zoka Quantic testnet. " +
-                "Testnet ZKA are test coins with no monetary value and do not carry over to " +
-                "the Zoka Quantic mainnet. " +
+            (if (com.zsilent.core.config.ZokaNetworkConfig.IsTestnet) {
+                "Create, restore and protect your wallet locally on the Zoka Quantic testnet. " +
+                    "Testnet ZKA are test coins with no monetary value and do not carry over to " +
+                    "the Zoka Quantic mainnet. "
+            } else {
+                "Create, restore and protect your wallet locally on Zoka Quantic Mainnet. " +
+                    "ZOKA are real coins: keep your 24 words offline. "
+            }) +
                 "Your keys never leave this device. ZSilent runs the full node, mining engine and " +
                 "zero-knowledge transfer flow under your sole control."
         )

@@ -617,7 +617,7 @@ private fun ViewKeyScanPanel(ui: ZSilentUiState, appState: ZSilentAppState) {
                     )
                     Stat(
                         "Total received",
-                        if (ui.balancesHidden) "•••• ZKA" else "${formatAtoms(result.totalAmountAtoms)} ZKA",
+                        if (ui.balancesHidden) "•••• ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}" else "${formatAtoms(result.totalAmountAtoms)} ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}",
                         if (ui.balancesHidden) "hidden by display privacy" else "matched by this scan key",
                         tone = if (!ui.balancesHidden && result.totalAmountAtoms > 0L) ZTone.On else ZTone.Default,
                         modifier = Modifier.weight(1f)
@@ -633,7 +633,7 @@ private fun ViewKeyScanPanel(ui: ZSilentUiState, appState: ZSilentAppState) {
                 } else {
                     result.matches.take(20).forEach { match ->
                         CopyableKeyValueRow(
-                            (if (ui.balancesHidden) "Private output" else "${formatAtoms(match.amount)} ZKA") +
+                            (if (ui.balancesHidden) "Private output" else "${formatAtoms(match.amount)} ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}") +
                                 if (match.isChange) " (change)" else "",
                             match.txHash
                         )
@@ -1016,7 +1016,7 @@ private fun ExplorerSupplyPanel(ui: ZSilentUiState) {
     val reported = emitted > 0L && max > 0L
 
     Panel(
-        title = "ZKA supply",
+        title = "${com.zsilent.core.config.ZokaNetworkConfig.Ticker} supply",
         meta = if (!ui.localRpcOnline) "node unavailable"
                else if (reported) "from chain state"
                else "not reported by this node"
@@ -1040,7 +1040,7 @@ private fun ExplorerSupplyPanel(ui: ZSilentUiState) {
             StatusCard(
                 "In circulation",
                 formatZkaExact(emitted),
-                "ZKA emitted so far",
+                "${com.zsilent.core.config.ZokaNetworkConfig.Ticker} emitted so far",
                 Modifier.weight(1f)
             )
             StatusCard(

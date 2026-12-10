@@ -823,7 +823,7 @@ private fun WalletHeroCard(
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                     Text(
-                        "ZKA",
+                        com.zsilent.core.config.ZokaNetworkConfig.Ticker,
                         color = com.zsilent.core.ui.onboarding.PastelOrange,
                         fontSize = 13.sp,
                         letterSpacing = 1.2.sp,
@@ -874,11 +874,11 @@ private fun BlackIconButton(icon: androidx.compose.ui.graphics.vector.ImageVecto
 }
 
 
-/** "+12 ZKA", "-1000.0002 ZKA" (el envío con su comisión) o "private". */
+/** "+12 ZKA", "-1000.0002 ZKA" (el envío con su comisión; ZOKA en la mainnet) o "private". */
 internal fun historyAmountLabel(tx: com.zsilent.core.models.WalletHistoryEntry): String {
     if (tx.amountHidden || tx.kind.isBlank()) return "private"
     val sign = if (tx.kind == "sent") "-" else "+"
-    return "$sign${com.zsilent.core.core.wallet.formatZka(tx.amountAtoms)} ZKA"
+    return "$sign${com.zsilent.core.core.wallet.formatZka(tx.amountAtoms)} ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}"
 }
 
 /**
@@ -912,7 +912,7 @@ private fun WalletHistoryTable(ui: ZSilentUiState) {
                 EmptyState("Wallet locked", sub = "Unlock the wallet to load history.")
             }
             txs.isEmpty() -> Box(Modifier.padding(ZTheme.spacing.panel)) {
-                EmptyState("No transactions yet", sub = "Receive ZKA or start mining to see activity.")
+                EmptyState("No transactions yet", sub = "Receive ${com.zsilent.core.config.ZokaNetworkConfig.Ticker} or start mining to see activity.")
             }
             else -> Column {
                 Row(
@@ -1191,12 +1191,12 @@ private fun splitZkaForDisplay(atoms: Long): Pair<String, String> {
     return wholeFormatted to frac
 }
 
-/** Compact ZKA display: trims trailing zero decimals, keeps comma grouping. */
+/** Compact coin display (ZKA, ZOKA on the mainnet): trims trailing zero decimals, keeps comma grouping. */
 private fun formatZkaCompact(atoms: Long): String {
-    if (atoms <= 0L) return "0 ZKA"
+    if (atoms <= 0L) return "0 ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}"
     val (whole, frac) = splitZkaForDisplay(atoms)
     val trimmed = frac.trimEnd('0').ifBlank { "" }
-    return if (trimmed.isEmpty()) "$whole ZKA" else "$whole.$trimmed ZKA"
+    return if (trimmed.isEmpty()) "$whole ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}" else "$whole.$trimmed ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}"
 }
 
 /** "zqtest1D...mWhu" — keeps first 8 + last 6 chars. */
@@ -1216,11 +1216,12 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
     // El filtro rápido; el nodo valida la dirección entera (checksum y red) al
     // enviar. Una corta la resuelve el nodo y la comprueba contra su resumen.
     val recipientLooksValid = com.zsilent.core.config.ZokaNetworkConfig.isRecipient(address)
-    // La corta del destinatario, para su Zoka ID en la revisión (docs/ZOKA-ID.md).
-    var recipientShort by remember { mutableStateOf<String?>(null) }
+    // De qué sale el Zoka ID del destinatario en la revisión (docs/ZOKA-ID.md):
+    // la corta en la testnet, la dirección entera con su código en la mainnet.
+    var recipientIdInput by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reviewOpen, address) {
-        recipientShort = null
-        if (reviewOpen && recipientLooksValid) recipientShort = appState.recipientShortAddress(address)
+        recipientIdInput = null
+        if (reviewOpen && recipientLooksValid) recipientIdInput = appState.recipientZokaIdInput(address)
     }
     // El memo viaja cifrado con la nota: solo lo lee quien recibe. Hasta 512
     // bytes; a una dirección integrada, el código del cliente ocupa una parte.
@@ -1282,13 +1283,13 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                 val fee = ui.sendFeeEstimate
                 com.zsilent.core.ui.onboarding.NoirSection(title = "Review transfer", meta = "private · shielded") {
                     com.zsilent.core.ui.onboarding.NoirKeyValue("From", selectedWallet?.name ?: "selected wallet")
-                    com.zsilent.core.ui.onboarding.NoirKeyValue("Amount", fee?.amount ?: "$amount ZKA", mono = true)
+                    com.zsilent.core.ui.onboarding.NoirKeyValue("Amount", fee?.amount ?: "$amount ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}", mono = true)
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Fee", fee?.fee ?: "estimated on sign", mono = true)
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Recipient", "${address.take(16)}…${address.takeLast(8)}", mono = true)
                     if (memo.isNotBlank()) com.zsilent.core.ui.onboarding.NoirKeyValue("Memo", memo.take(60) + if (memo.length > 60) "…" else "")
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Privacy", "zero-knowledge · post-quantum envelopes · keys never leave device")
                 }
-                recipientShort?.let {
+                recipientIdInput?.let {
                     com.zsilent.core.ui.components.ZokaIdView(it, label = "Recipient's Zoka ID", size = 44.dp)
                     Text(
                         "Ask the recipient for their code and compare it before you send.",
@@ -1351,7 +1352,7 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                             Text(wallet.name,
                                 fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                                 color = if (active) accent else com.zsilent.core.ui.onboarding.NoirText)
-                            Text(wallet.balance + " ZKA",
+                            Text(wallet.balance + " " + com.zsilent.core.config.ZokaNetworkConfig.Ticker,
                                 fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                 color = if (active) accent else com.zsilent.core.ui.onboarding.NoirTextMuted)
                             if (active) Text("SELECTED", color = accent, fontSize = 10.sp, letterSpacing = 1.4.sp)
@@ -1402,7 +1403,7 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                         ?: selectedWallet?.balance ?: "0"
                     OutlinedTextField(
                         value = amount, onValueChange = { amount = it.trim() },
-                        label = { Text("Amount ZKA") },
+                        label = { Text("Amount ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}") },
                         isError = amount.isNotBlank() && !amountLooksValid,
                         colors = zFieldColors(), shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth(),
@@ -1435,7 +1436,7 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                     ui.sendFeeEstimate?.let { fee ->
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp)).padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Fee (0.0001 ZKA per action)", color = com.zsilent.core.ui.onboarding.NoirTextMuted, fontSize = 12.sp)
+                            Text("Fee (0.0001 ${com.zsilent.core.config.ZokaNetworkConfig.Ticker} per action)", color = com.zsilent.core.ui.onboarding.NoirTextMuted, fontSize = 12.sp)
                             Text(fee.fee, color = com.zsilent.core.ui.onboarding.NoirText, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -1665,10 +1666,10 @@ fun ReceiveScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boole
                         style = MaterialTheme.typography.bodyMedium
                     )
                     if (ui.activeWalletAddress.isBlank()) {
-                        MonoText("Create or select a wallet to receive ZKA.", maxLines = 2)
+                        MonoText("Create or select a wallet to receive ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}.", maxLines = 2)
                     } else {
                         if (shortAddress.isNotBlank()) {
-                            Text("Short address", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(com.zsilent.core.config.ZokaNetworkConfig.ShortAddressName.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             MonoText(shortAddress, maxLines = 2)
                             CopyIconButton(shortAddress)
                             com.zsilent.core.ui.components.ZokaIdView(shortAddress, size = 44.dp)
@@ -1977,9 +1978,9 @@ fun NodeScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
                         "Checkpoint",
                         v2?.checkpoint?.let { "#${it.height} · ${if (it.followed) "on this chain" else "not on this chain yet"}" } ?: "none yet"
                     )
-                    KeyValueRow("Emission", "%.4f ZKA".format(ui.stats.emissionZka))
+                    KeyValueRow("Emission", "%.4f ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}".format(ui.stats.emissionZka))
                     KeyValueRow(
-                        "Short addresses",
+                        if (com.zsilent.core.config.ZokaNetworkConfig.IsTestnet) "Short addresses" else "Addresses",
                         v2?.directory?.let { "${it.addresses} known · ${it.publishedHere} published here" } ?: "not reported"
                     )
                 }
@@ -4230,7 +4231,7 @@ private fun SettingsWalletsPage(ui: ZSilentUiState, appState: ZSilentAppState) {
                     }
                     // La completa solo acá, por si alguna wallet la pide: lleva las
                     // claves (1.734 caracteres) y nadie tiene que verla.
-                    CopyButton(wallet.address, label = "Full address")
+                    CopyButton(wallet.address, label = com.zsilent.core.config.ZokaNetworkConfig.FullAddressName.replaceFirstChar { it.uppercase() })
                     if (active) {
                         Pill("default", ZTone.On)
                     } else {
@@ -4404,8 +4405,8 @@ private fun privateBalanceLabel(ui: ZSilentUiState, value: String?, fallback: St
     return when {
         ui.balancesHidden -> "hidden"
         resolved == null && ui.walletLocked -> "requires unlock"
-        resolved == null -> "0 ZKA"
-        else -> "$resolved ZKA"
+        resolved == null -> "0 ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}"
+        else -> "$resolved ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}"
     }
 }
 

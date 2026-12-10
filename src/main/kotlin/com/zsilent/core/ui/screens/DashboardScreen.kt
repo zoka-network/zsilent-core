@@ -1470,7 +1470,7 @@ private fun dashboardRate(value: Double): String = when {
 
 private fun dashboardSeconds(value: Double): String = if (value > 0.0) "%.1fs".format(value) else "—"
 
-private fun dashboardBalanceText(value: String?): String = value?.takeIf { it.isNotBlank() }?.let { "$it ZKA" } ?: "not reported"
+private fun dashboardBalanceText(value: String?): String = value?.takeIf { it.isNotBlank() }?.let { "$it ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}" } ?: "not reported"
 
 internal fun dashboardHistoryMatchesSelection(ui: ZSilentUiState): Boolean {
     val historyWallet = ui.walletHistory.wallet.trim()

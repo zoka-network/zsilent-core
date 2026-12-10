@@ -75,13 +75,27 @@ object ZokaNetworkConfig {
     // (`quantic-pq-node serve --network`) y a `quantic-pq-wallet`.
     const val ZENITH_CHAIN_ID = "zoka-mainnet-zenith-v1"
     const val QUANTIC_TESTNET_CHAIN_ID = "zoka-quantic-testnet-v3"
-    /** Reservado: la mainnet v2 todavía no existe en el nodo. */
-    const val QUANTIC_MAINNET_CHAIN_ID = "zoka-quantic-v2"
+    /**
+     * Zoka Quantic Mainnet (`Profile::MAINNET` del nodo): sin número, porque no
+     * se reinicia. Una app por red (D3 de docs/HOJA-MAINNET.md del nodo): la
+     * build de la mainnet se arma con `-Pzsilent.network=mainnet`, que le pone
+     * `-Dzsilent.network=mainnet` y su manifiesto; sin eso, es la de la testnet.
+     */
+    const val QUANTIC_MAINNET_CHAIN_ID = "zoka-quantic-mainnet"
     const val QUANTIC_REGTEST_CHAIN_ID = "zoka-quantic-regtest-v3"
     private const val DEFAULT_CHAIN_ID = QUANTIC_TESTNET_CHAIN_ID
     private const val DEFAULT_NETWORK = "testnet"
     /** La API local del nodo v2 (`--api`), solo en loopback. */
     const val DEFAULT_LOCAL_API = "http://127.0.0.1:9140"
+    /**
+     * La de la mainnet: el 9240, la que el nodo usa por omisión para ella, así
+     * ZSilent y ZSilent Mainnet pueden andar a la vez en la misma PC.
+     */
+    const val MAINNET_LOCAL_API = "http://127.0.0.1:9240"
+
+    /** La API local por omisión de `network`. */
+    fun defaultLocalApi(network: String): String =
+        if (network == "mainnet") MAINNET_LOCAL_API else DEFAULT_LOCAL_API
 
     /** App version, injected at build time via -Dzsilent.version (see build.gradle.kts). */
     val AppVersion: String = System.getProperty("zsilent.version")?.takeIf { it.isNotBlank() } ?: "dev"
@@ -95,6 +109,16 @@ object ZokaNetworkConfig {
 
     val Network: String
         get() = current.network
+    /**
+     * La red de esta build, antes de leer el manifiesto: `mainnet` si se armó
+     * con `-Pzsilent.network=mainnet` (o se pide con `ZSILENT_NETWORK`), si no
+     * la testnet. La usan el candado de instancia y la migración de la v2.
+     */
+    fun buildNetwork(): String = envOrProperty("ZSILENT_NETWORK", "zsilent.network") ?: DEFAULT_NETWORK
+
+    /** El nombre de la app: ZSilent Mainnet en su build, ZSilent Core en la de la testnet. */
+    val AppName: String
+        get() = if (current.network == "mainnet") "ZSilent Mainnet" else "ZSilent Core"
     /** True when the configured chain has no monetary value (Zenith included). */
     val IsTestnet: Boolean
         get() = isTestnet(current.chainId, current.network)
@@ -106,7 +130,7 @@ object ZokaNetworkConfig {
         get() = shortName(current.chainId, current.network)
     /** La API local configurada: el 9140, salvo que el manifiesto o el entorno digan otra. */
     val ConfiguredLocalRpcUrl: String
-        get() = current.localRpcUrl.ifBlank { DEFAULT_LOCAL_API }
+        get() = current.localRpcUrl.ifBlank { defaultLocalApi(current.network) }
 
     /**
      * Donde escucha de verdad el nodo de ZSilent.
@@ -191,7 +215,7 @@ object ZokaNetworkConfig {
         // app nunca leía /status (4.0.0 y 4.0.1), aunque el nodo andaba.
         val localRpc = envOrProperty("ZSILENT_LOCAL_RPC_URL", "zsilent.localRpcUrl")
             ?: manifest?.desktop?.localRpcUrl?.takeIf { it.isNotBlank() }
-            ?: DEFAULT_LOCAL_API
+            ?: defaultLocalApi(network)
 
         return ZokaNetworkSettings(
             network = network,
@@ -220,7 +244,7 @@ object ZokaNetworkConfig {
      * No es la de la v1 (`.zoka/quantic-testnet`): las dos conviven.
      */
     fun dataDir(network: String = current.network): String =
-        ".zoka/quantic-${network.ifBlank { DEFAULT_NETWORK }}-v3"
+        if (network == "mainnet") ".zoka/quantic-mainnet" else ".zoka/quantic-${network.ifBlank { DEFAULT_NETWORK }}-v3"
 
     /**
      * El puerto P2P de la v1, que solo usan el servicio onion y los pares
@@ -236,33 +260,79 @@ object ZokaNetworkConfig {
     }
 
     /**
-     * El puerto del Stratum del nodo, el mismo en las dos redes: un minero que
-     * entra con una dirección de la otra red recibe un error del nodo, no
-     * mina para nadie.
+     * El puerto del Stratum del nodo: el 3333 en la testnet y el 3334 en la
+     * mainnet, para que las dos apps puedan minar a la vez en la misma PC. Un
+     * minero que entra con una dirección de la otra red recibe un error del
+     * nodo, no mina para nadie.
      */
-    const val StratumPort: Int = 3333
+    val StratumPort: Int
+        get() = stratumPort(current.network)
+
+    fun stratumPort(network: String): Int = if (network == "mainnet") 3334 else 3333
 
     /** Dónde escucha el Stratum: solo esta PC, o también la red local. */
     fun stratumBind(allowLan: Boolean): String =
         if (allowLan) "0.0.0.0:$StratumPort" else "127.0.0.1:$StratumPort"
+
+    /**
+     * Cómo se llama la moneda: ZOKA en la mainnet y ZKA en la testnet (el
+     * `ticker` del API del nodo). Los montos son los mismos; cambia lo que se lee.
+     */
+    val Ticker: String
+        get() = ticker(current.network)
+
+    fun ticker(network: String): String = if (network == "mainnet") "ZOKA" else "ZKA"
+
+    /**
+     * Cómo llama la app a las direcciones. En la mainnet hay una sola, `ZQ…` de
+     * 63 caracteres (la de un exchange lleva el código de cliente adentro), y
+     * la larga es la «full payment key», que se muestra solo si se pide. La
+     * testnet sigue con sus cortas y completas.
+     */
+    val ShortAddressName: String
+        get() = if (current.network == "mainnet") "address" else "short address"
+    val FullAddressName: String
+        get() = if (current.network == "mainnet") "full payment key" else "full address"
 
     /** Cómo empiezan las direcciones de la red configurada (`zqtest2…`). */
     val AddressPrefix: String
         get() = addressPrefix(current.network)
 
     fun addressPrefix(network: String): String = when (network.ifBlank { DEFAULT_NETWORK }) {
-        "mainnet" -> "zq2"
+        "mainnet" -> "ZQ"
         "regtest" -> "zqregtest2"
         else -> "zqtest2"
     }
 
     /**
-     * Si `text` parece una dirección de esta red. Es el filtro rápido de la
-     * interfaz; la que decide es la del nodo, que comprueba el checksum.
+     * Cómo empieza una dirección completa: `ZQKEY` en la mainnet, para que
+     * nadie la confunda con la pública; en la testnet, igual que la corta.
+     */
+    fun fullPrefix(network: String): String =
+        if (network == "mainnet") "ZQKEY" else addressPrefix(network)
+
+    /** Lo que mide siempre una dirección pública de la mainnet, con o sin código. */
+    const val PublicAddressChars = 63
+
+    /**
+     * Si `text` parece una dirección completa de esta red. Es el filtro rápido
+     * de la interfaz; la que decide es la del nodo, que comprueba el checksum.
      */
     fun isAddress(text: String): Boolean {
         val trimmed = text.trim()
-        return trimmed.length > AddressPrefix.length + 64 && trimmed.startsWith(AddressPrefix)
+        val prefix = fullPrefix(current.network)
+        return trimmed.length > prefix.length + 64 && trimmed.startsWith(prefix)
+    }
+
+    /**
+     * Si `text` parece una dirección pública de la mainnet (`ZQ…`, 63
+     * caracteres). La de una billetera y la de un exchange son iguales a la
+     * vista: el código de cliente va adentro y solo el nodo los distingue.
+     */
+    private fun isMainnetPublic(text: String): Boolean {
+        val trimmed = text.trim()
+        return current.network == "mainnet" && trimmed.length == PublicAddressChars &&
+            trimmed.startsWith("ZQ") && trimmed.drop(2).all { it in BASE58 }
     }
 
     /**
@@ -271,6 +341,7 @@ object ZokaNetworkConfig {
      * del nodo). No sirve para elegir una wallet: para eso va la completa.
      */
     fun isShortAddress(text: String): Boolean {
+        if (current.network == "mainnet") return isMainnetPublic(text)
         val trimmed = text.trim()
         val body = trimmed.removePrefix(AddressPrefix)
         return trimmed.startsWith(AddressPrefix) && body.length in 49..51 && body.all { it in BASE58 }
@@ -278,7 +349,7 @@ object ZokaNetworkConfig {
 
     /** Cómo empiezan las direcciones integradas (de depósito de un exchange). */
     fun integratedPrefix(network: String): String = when (network.ifBlank { DEFAULT_NETWORK }) {
-        "mainnet" -> "zqi2"
+        "mainnet" -> "ZQ"
         "regtest" -> "zqregtesti2"
         else -> "zqtesti2"
     }
@@ -286,9 +357,12 @@ object ZokaNetworkConfig {
     /**
      * Si `text` parece una dirección integrada de esta red: la corta de un
      * exchange más el código de un cliente (unos 70 caracteres). El nodo la
-     * resuelve como una corta y pone el código en el memo del pago.
+     * resuelve como una corta y pone el código en el memo del pago. En la
+     * mainnet no se distingue a la vista de la de una billetera: toda `ZQ…`
+     * puede llevar código, y el memo deja lugar para él por las dudas.
      */
     fun isIntegratedAddress(text: String): Boolean {
+        if (current.network == "mainnet") return isMainnetPublic(text)
         val trimmed = text.trim()
         val prefix = integratedPrefix(current.network)
         val body = trimmed.removePrefix(prefix)
@@ -348,8 +422,9 @@ object ZokaNetworkConfig {
         val network = envOrProperty("ZSILENT_NETWORK", "zsilent.network") ?: DEFAULT_NETWORK
         // El manifiesto de la red v3 (`quantic-testnet-v3-network.v1.json` en el
         // repo del nodo). `testnet-network.v1.json` es el de la testnet de
-        // Zenith: con su API en el puerto 3000, no se tiene que encontrar.
-        val name = "quantic-$network-v3-network.v1.json"
+        // Zenith: con su API en el puerto 3000, no se tiene que encontrar. El
+        // de la mainnet es `quantic-pq-mainnet-network.v1.json`.
+        val name = if (network == "mainnet") "quantic-pq-mainnet-network.v1.json" else "quantic-$network-v3-network.v1.json"
         return listOfNotNull(
             resourcesRoot?.let { File(it, "docs/$name") },
             resourcesRoot?.let { File(it, "config/$name") },

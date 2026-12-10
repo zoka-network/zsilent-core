@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$MsiPath,
+    # "ZSilent Mainnet" for the mainnet build (-Pzsilent.network=mainnet).
+    [string]$ProductName = "ZSilent Core",
     [string]$DialogBitmap = "",
     [string]$BannerBitmap = ""
 )
@@ -158,7 +160,7 @@ try {
         $record = $view.Fetch()
         if ($null -eq $record) { break }
         $fileName = $record.StringData(2)
-        if ($fileName -like '*ZSilent Core.exe') {
+        if ($fileName -like "*$ProductName.exe") {
             $launcherFileId = $record.StringData(1)
             break
         }
@@ -168,7 +170,7 @@ try {
 }
 
 if (-not $launcherFileId) {
-    throw 'Could not find ZSilent Core.exe in MSI File table.'
+    throw "Could not find $ProductName.exe in MSI File table."
 }
 
 $wixCa = Get-MsiScalar "SELECT Name FROM Binary WHERE Name='WixCA'"
@@ -181,7 +183,7 @@ if (-not $launchAction) {
     Invoke-MsiSql "INSERT INTO CustomAction (Action, Type, Source, Target) VALUES ('LaunchApplication', 1, 'WixCA', 'WixShellExec')"
 }
 
-Set-MsiProperty 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT' 'Launch ZSilent Core'
+Set-MsiProperty 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT' "Launch $ProductName"
 Set-MsiProperty 'WixShellExecTarget' "[#$launcherFileId]"
 
 $event = Get-MsiScalar "SELECT Dialog_ FROM ControlEvent WHERE Dialog_='ExitDialog' AND Control_='Finish' AND Event='DoAction' AND Argument='LaunchApplication'"
@@ -235,7 +237,7 @@ Set-MsiControlText 'WelcomeDlg' 'Title' '{\ZSilent_Dark_Title}Install [ProductNa
 Set-MsiControlText 'WelcomeDlg' 'Description' '{\ZSilent_Dark_Normal}Private desktop control for the Zoka network. Choose Next to continue.'
 Set-MsiControlText 'ExitDialog' 'Title' '{\ZSilent_Dark_Title}[ProductName] is ready'
 Set-MsiControlText 'ExitDialog' 'Description' '{\ZSilent_Dark_Normal}Installation completed successfully.'
-Set-MsiProperty 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT' '{\ZSilent_Dark_Normal}Launch ZSilent Core'
+Set-MsiProperty 'WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT' ('{\ZSilent_Dark_Normal}Launch ' + $ProductName)
 $exitCheckAttributes = [int](Get-MsiScalar "SELECT Attributes FROM Control WHERE Dialog_='ExitDialog' AND Control='OptionalCheckBox'")
 Set-MsiControlTransparent 'ExitDialog' 'OptionalCheckBox' $exitCheckAttributes
 
@@ -250,7 +252,7 @@ Invoke-MsiSql "DELETE FROM ControlEvent WHERE Dialog_='InstallDirDlg' AND Contro
 # ignores the Gradle menuGroup setting.
 $startMenuDirectory = Get-MsiScalar "SELECT Directory FROM Directory WHERE Directory_Parent='ProgramMenuFolder'"
 if ($startMenuDirectory) {
-    Invoke-MsiSql "UPDATE Directory SET DefaultDir='ZSilent Core' WHERE Directory='$startMenuDirectory'"
+    Invoke-MsiSql "UPDATE Directory SET DefaultDir='$ProductName' WHERE Directory='$startMenuDirectory'"
 }
 
 [void]$db.Commit()

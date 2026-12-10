@@ -3,7 +3,9 @@ param(
     [string]$MsiPath,
     [Parameter(Mandatory = $true)]
     [string]$ExpectedVersion,
-    [string]$ExpectedUpgradeCode = '{63E8B74E-A8E8-49F0-9E52-9DF7B48C6F95}'
+    [string]$ExpectedUpgradeCode = '{63E8B74E-A8E8-49F0-9E52-9DF7B48C6F95}',
+    # "ZSilent Mainnet" for the mainnet build (-Pzsilent.network=mainnet).
+    [string]$ExpectedProductName = 'ZSilent Core'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,7 +48,7 @@ $productName = Get-MsiScalar "SELECT Value FROM Property WHERE Property='Product
 $productVersion = Get-MsiScalar "SELECT Value FROM Property WHERE Property='ProductVersion'"
 $productCode = Get-MsiScalar "SELECT Value FROM Property WHERE Property='ProductCode'"
 $upgradeCode = Get-MsiScalar "SELECT Value FROM Property WHERE Property='UpgradeCode'"
-Assert-Msi ($productName -eq 'ZSilent Core') "unexpected ProductName '$productName'"
+Assert-Msi ($productName -eq $ExpectedProductName) "unexpected ProductName '$productName'"
 Assert-Msi ($productVersion -eq $ExpectedVersion) "expected version $ExpectedVersion, found '$productVersion'"
 Assert-Msi (-not [string]::IsNullOrWhiteSpace($productCode)) 'ProductCode is missing'
 Assert-Msi ($upgradeCode -eq $ExpectedUpgradeCode) "UpgradeCode changed to '$upgradeCode'"
@@ -66,7 +68,7 @@ $startDirectoryName = if ($startDirectory) {
 $startShortcut = if ($startDirectory) {
     Get-MsiScalar "SELECT Shortcut FROM Shortcut WHERE Directory_='$startDirectory'"
 } else { $null }
-Assert-Msi ($startDirectoryName -eq 'ZSilent Core') "Start-menu group is '$startDirectoryName'"
+Assert-Msi ($startDirectoryName -eq $ExpectedProductName) "Start-menu group is '$startDirectoryName'"
 Assert-Msi (-not [string]::IsNullOrWhiteSpace($startShortcut)) 'Start-menu shortcut is missing'
 
 $arpIcon = Get-MsiScalar "SELECT Value FROM Property WHERE Property='ARPPRODUCTICON'"

@@ -3448,7 +3448,7 @@ class ZSilentAppState(
      * La forma corta canónica de un destinatario (completa, corta o de un
      * exchange), para mostrar su Zoka ID en la revisión del pago.
      */
-    suspend fun recipientShortAddress(text: String): String? = walletService.shortAddressOf(text)
+    suspend fun recipientZokaIdInput(text: String): String? = walletService.zokaIdInputOf(text)
 
     /**
      * Una dirección más para la wallet activa. El nodo la publica enseguida;

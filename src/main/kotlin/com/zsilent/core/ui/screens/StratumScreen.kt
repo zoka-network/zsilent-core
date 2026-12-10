@@ -311,11 +311,11 @@ private fun ConnectXmrigPanel(
     Panel(title = "Connect XMRig", meta = "same PC", modifier = modifier) {
         XmrigCommand(xmrigCommandLine("127.0.0.1", login))
         if (published) {
-            HintText("Blocks pay the active wallet: XMRig logs in with its short address.")
+            HintText("Blocks pay the active wallet: XMRig logs in with its ${ZokaNetworkConfig.ShortAddressName}.")
         } else {
             HintText(
                 "With \"-u x\" blocks pay the address the node mines to. Publish the active wallet's " +
-                    "short address to log in with it instead."
+                    "${ZokaNetworkConfig.ShortAddressName} to log in with it instead."
             )
             if (shortAddress != null) {
                 ZButton(
@@ -324,7 +324,7 @@ private fun ConnectXmrigPanel(
                     size = ZButtonSize.Small,
                     enabled = ui.localRpcOnline && !ui.addressPublishBusy,
                 ) {
-                    ZButtonText(if (ui.addressPublishBusy) "Publishing…" else "Publish short address")
+                    ZButtonText(if (ui.addressPublishBusy) "Publishing…" else "Publish ${ZokaNetworkConfig.ShortAddressName}")
                 }
             }
         }

@@ -37,7 +37,7 @@ data class NetworkStatus(
 data class SendDraft(
     val recipient: String = "",
     val amount: String = "",
-    val fee: String = "0.0000 ZKA",
+    val fee: String = "0.0000 ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}",
     val privacyMode: PrivacyMode = PrivacyMode.Silent,
     val confirmOpen: Boolean = false
 )

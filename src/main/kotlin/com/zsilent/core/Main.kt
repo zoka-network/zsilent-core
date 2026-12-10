@@ -102,9 +102,12 @@ private fun preferredWindowSizeDp(): Pair<androidx.compose.ui.unit.Dp, androidx.
 fun main() {
     val instanceLock = AppInstanceLock.acquire() ?: return
     // La testnet v3 es una cadena nueva: las wallets y el setup de la v2 pasan
-    // solos, antes de que nada los lea. Si falla, queda el onboarding.
-    runCatching { NetworkMigration.fromV2(ZokaCli.homeDir(), AppInstanceLock.dataRoot(), ZokaNetworkConfig.Network) }
-        .onFailure { System.err.println("ZSilent: v2 to v3 migration: ${it.message}") }
+    // solos, antes de que nada los lea. Si falla, queda el onboarding. La
+    // mainnet no tuvo v2: su build no migra nada.
+    if (ZokaNetworkConfig.buildNetwork() != "mainnet") {
+        runCatching { NetworkMigration.fromV2(ZokaCli.homeDir(), AppInstanceLock.dataRoot(), ZokaNetworkConfig.Network) }
+            .onFailure { System.err.println("ZSilent: v2 to v3 migration: ${it.message}") }
+    }
     application {
         val appState = rememberZSilentAppState()
         val (windowWidth, windowHeight) = remember { preferredWindowSizeDp() }
@@ -161,7 +164,7 @@ fun main() {
         if (windowVisible) {
             Window(
                 onCloseRequest = { windowVisible = false },
-                title = "ZSilent Core",
+                title = ZokaNetworkConfig.AppName,
                 state = windowState,
                 undecorated = true,
                 icon = painterResource("zsilent-icon.png")
@@ -193,10 +196,19 @@ internal class AppInstanceLock(
     }
 
     companion object {
+        /**
+         * Cada red con su candado y su aviso: ZSilent (testnet) y ZSilent
+         * Mainnet (`-Dzsilent.network=mainnet`) se abren a la vez, y ninguna
+         * cree que la otra es ella misma ya abierta.
+         */
+        private val mainnet: Boolean = ZokaNetworkConfig.buildNetwork() == "mainnet"
+        private val instanceName = if (mainnet) "zsilent-mainnet" else "zsilent-core"
+        private val productName = if (mainnet) "ZSilent Mainnet" else "ZSilent Core"
+
         fun acquire(): AppInstanceLock? {
             val dataRoot = defaultDataRoot().apply { mkdirs() }
             val channel = FileChannel.open(
-                File(dataRoot, "zsilent-core.lock").toPath(),
+                File(dataRoot, "$instanceName.lock").toPath(),
                 StandardOpenOption.CREATE,
                 StandardOpenOption.WRITE
             )
@@ -240,7 +252,7 @@ internal class AppInstanceLock(
          * corriendo": para el usuario, la aplicación simplemente no abría. Un
          * archivo alcanza para avisar y evita montar un canal entre procesos.
          */
-        fun showRequestFile(): File = File(defaultDataRoot(), "zsilent-core.show")
+        fun showRequestFile(): File = File(defaultDataRoot(), "$instanceName.show")
 
         private fun requestExistingInstanceToShow() {
             runCatching { showRequestFile().writeText(System.currentTimeMillis().toString()) }
@@ -250,8 +262,8 @@ internal class AppInstanceLock(
                     // aplicación estaba rota.
                     JOptionPane.showMessageDialog(
                         null,
-                        "ZSilent Core is already running. Open it from the tray icon.",
-                        "ZSilent Core",
+                        "$productName is already running. Open it from the tray icon.",
+                        productName,
                         JOptionPane.INFORMATION_MESSAGE
                     )
                 }
@@ -341,7 +353,7 @@ private fun WindowScope.WindowTitleBar(
         // Zenith paso a ser la testnet de Zoka Quantic: se mira el chain id,
         // no `Network`, que para Zenith sigue diciendo "mainnet". "Quantic" va
         // en el rosa de la marca, como en zoka.network.
-        val title = "ZSilent Core · ${ZokaNetworkConfig.DisplayName} · v${ZokaNetworkConfig.AppVersion}"
+        val title = "${ZokaNetworkConfig.AppName} · ${ZokaNetworkConfig.DisplayName} · v${ZokaNetworkConfig.AppVersion}"
         val brandAt = title.indexOf("Quantic")
         val brandColor = MaterialTheme.colorScheme.primary
         Text(
