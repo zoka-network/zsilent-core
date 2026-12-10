@@ -512,7 +512,7 @@ fun WalletScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
         title = if (walletPage == WalletPage.Create) "Add wallet"
                 else activeWallet?.name ?: ui.activeWalletName.ifBlank { "Wallet" },
         subtitle = if (walletPage == WalletPage.Create) {
-            "Create an additional private account inside ZSilent Core."
+            "Create an additional private account inside ${ZokaNetworkConfig.AppName}."
         } else {
             "Balances, sending and receiving. Every operation is private by default."
         }
@@ -3583,12 +3583,12 @@ private enum class SettingsPage(
     val title: String,
     val subtitle: String
 ) {
-    Home("Settings", "Personal controls for ZSilent Core."),
+    Home("Settings", "Personal controls for ${ZokaNetworkConfig.AppName}."),
     Security("Security", "Change PIN, reveal recovery phrase and view key."),
     Network("Network", "RPC endpoint and connection status."),
     Appearance("Appearance", "Theme, density and motion."),
     Wallets("Wallets", "Accounts on this device."),
-    About("About", "ZSilent Core details and runtime status."),
+    About("About", "${ZokaNetworkConfig.AppName} details and runtime status."),
     Danger("Danger zone", "Reset app setup deliberately.")
 }
 
@@ -3702,7 +3702,7 @@ private fun SettingsHome(ui: ZSilentUiState, onOpen: (SettingsPage) -> Unit) {
             )
             SettingsMenuCard(
                 title = "About",
-                detail = "ZSilent Core, Zoka and runtime details",
+                detail = "${ZokaNetworkConfig.AppName}, Zoka and runtime details",
                 icon = Icons.Outlined.Info,
                 meta = "details",
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -4269,9 +4269,9 @@ private fun SettingsAppearancePage(ui: ZSilentUiState, appState: ZSilentAppState
 
 @Composable
 private fun SettingsAboutPage(ui: ZSilentUiState) {
-    Panel(title = "ZSilent Core", meta = "desktop") {
+    Panel(title = ZokaNetworkConfig.AppName, meta = "desktop") {
         KeyValueRow("Version", ZokaNetworkConfig.AppVersion)
-        KeyValueRow("Package", "ZSilent Core")
+        KeyValueRow("Package", ZokaNetworkConfig.AppName)
         KeyValueRow("Runtime", "Kotlin JVM 17+")
         KeyValueRow("UI", "Compose Desktop / Material 3")
         KeyValueRow("Installer", "Windows MSI")
@@ -4296,7 +4296,7 @@ private fun SettingsDangerPage(
 ) {
     Panel(title = "Clear all data", meta = "danger") {
         Text(
-            "This returns ZSilent Core to onboarding and removes local encrypted wallet files from this device. Funds stay on-chain; recovery requires the seed phrase.",
+            "This returns ${ZokaNetworkConfig.AppName} to onboarding and removes local encrypted wallet files from this device. Funds stay on-chain; recovery requires the seed phrase.",
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (!confirmReset) {

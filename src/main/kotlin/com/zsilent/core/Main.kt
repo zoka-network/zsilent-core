@@ -146,15 +146,15 @@ fun main() {
 
         Tray(
             icon = painterResource("zsilent-icon.png"),
-            tooltip = "ZSilent Core",
+            tooltip = ZokaNetworkConfig.AppName,
             menu = {
-                Item("Open ZSilent Core", onClick = {
+                Item("Open ${ZokaNetworkConfig.AppName}", onClick = {
                     windowVisible = true
                     windowState.isMinimized = false
                 })
                 Item("Lock wallet", onClick = { appState.lockApp("Session closed.") })
                 Separator()
-                Item("Exit ZSilent Core", onClick = {
+                Item("Exit ${ZokaNetworkConfig.AppName}", onClick = {
                     appState.close()
                     exitApplication()
                 })
@@ -444,7 +444,7 @@ private fun OutdatedVersionScreen() {
                 textAlign = TextAlign.Center
             )
             Text(
-                "Esta versión de ZSilent Core (v${ZokaNetworkConfig.AppVersion}) ya no es compatible con la red ${ZokaNetworkConfig.DisplayName}.\n\nDescargá la versión más reciente (v${ZokaNetworkConfig.MinimumClientVersion} o superior) para continuar minando y usando la red.",
+                "Esta versión de ${ZokaNetworkConfig.AppName} (v${ZokaNetworkConfig.AppVersion}) ya no es compatible con la red ${ZokaNetworkConfig.DisplayName}.\n\nDescargá la versión más reciente (v${ZokaNetworkConfig.MinimumClientVersion} o superior) para continuar minando y usando la red.",
                 color = scheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
