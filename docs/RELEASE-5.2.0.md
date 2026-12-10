@@ -21,4 +21,20 @@ Lo que trae el nodo, para quien usa ZSilent:
 Las semillas de los dos VPS ya corren la 5.2.0. La nota completa del nodo
 está en `ZOKA/docs/RELEASE-NODO-5.2.0.md`.
 
+## Verificación (10/12)
+
+- Pasaron la batería normal de Gradle y las 2 pruebas de
+  `V2NodeWalletE2ETest`, con `ZSILENT_V2_E2E_ZOKA` apuntando al nodo 5.2.0.
+- `prepare-release.ps1 -Package` con `-NodeRepoRoot C:\Users\mderramus\ZOKA`
+  armó el MSI.
+- El MSI, extraído con instalación administrativa en una carpeta temporal
+  (sin instalarlo en la PC), trae estos binarios:
+  - `zoka.exe` `1171dc36…bf62` y `zokahd.exe` `9c8a5591…9cec`, iguales a la
+    release `v5.2.0` del nodo;
+  - `tor.exe` `8c38513b…0c54`, igual al del paquete de Tor verificado.
+- `ZSilent-Core-5.2.0.msi`, SHA-256
+  `e728a3bbe2bca473c734362b52c834d6891d2284d4ce33caa1e6386693d30983`.
+  `SHA256SUMS.txt` está firmado con la clave de releases `61c2afa5…` y
+  verificado. Todo está en `build/release/5.2.0/publish/`.
+
 Publicar e instalar requieren el OK correspondiente del usuario.
