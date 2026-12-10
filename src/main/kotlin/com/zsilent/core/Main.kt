@@ -197,13 +197,14 @@ internal class AppInstanceLock(
 
     companion object {
         /**
-         * Cada red con su candado y su aviso: ZSilent (testnet) y ZSilent
-         * Mainnet (`-Dzsilent.network=mainnet`) se abren a la vez, y ninguna
-         * cree que la otra es ella misma ya abierta.
+         * Cada red con su candado y su aviso: ZSilent (mainnet,
+         * `-Dzsilent.network=mainnet`) y ZSilent Testnet se abren a la vez, y
+         * ninguna cree que la otra es ella misma ya abierta. Los nombres de
+         * los candados son los de siempre, para no dejar uno viejo suelto.
          */
         private val mainnet: Boolean = ZokaNetworkConfig.buildNetwork() == "mainnet"
         private val instanceName = if (mainnet) "zsilent-mainnet" else "zsilent-core"
-        private val productName = if (mainnet) "ZSilent Mainnet" else "ZSilent Core"
+        private val productName = ZokaNetworkConfig.AppName
 
         fun acquire(): AppInstanceLock? {
             val dataRoot = defaultDataRoot().apply { mkdirs() }

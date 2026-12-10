@@ -4,8 +4,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ExpectedVersion,
     [string]$ExpectedUpgradeCode = '{63E8B74E-A8E8-49F0-9E52-9DF7B48C6F95}',
-    # "ZSilent Mainnet" for the mainnet build (-Pzsilent.network=mainnet).
-    [string]$ExpectedProductName = 'ZSilent Core'
+    # "ZSilent" for the mainnet build (-Pzsilent.network=mainnet).
+    [string]$ExpectedProductName = 'ZSilent Testnet'
 )
 
 $ErrorActionPreference = 'Stop'

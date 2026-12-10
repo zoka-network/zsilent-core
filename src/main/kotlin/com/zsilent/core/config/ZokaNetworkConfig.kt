@@ -89,7 +89,7 @@ object ZokaNetworkConfig {
     const val DEFAULT_LOCAL_API = "http://127.0.0.1:9140"
     /**
      * La de la mainnet: el 9240, la que el nodo usa por omisión para ella, así
-     * ZSilent y ZSilent Mainnet pueden andar a la vez en la misma PC.
+     * ZSilent y ZSilent Testnet pueden andar a la vez en la misma PC.
      */
     const val MAINNET_LOCAL_API = "http://127.0.0.1:9240"
 
@@ -116,9 +116,12 @@ object ZokaNetworkConfig {
      */
     fun buildNetwork(): String = envOrProperty("ZSILENT_NETWORK", "zsilent.network") ?: DEFAULT_NETWORK
 
-    /** El nombre de la app: ZSilent Mainnet en su build, ZSilent Core en la de la testnet. */
+    /**
+     * El nombre de la app (decidido el 10/12): «ZSilent» es la de la mainnet y
+     * la de la testnet es «ZSilent Testnet» (antes «ZSilent Core»).
+     */
     val AppName: String
-        get() = if (current.network == "mainnet") "ZSilent Mainnet" else "ZSilent Core"
+        get() = if (buildNetwork() == "mainnet") "ZSilent" else "ZSilent Testnet"
     /** True when the configured chain has no monetary value (Zenith included). */
     val IsTestnet: Boolean
         get() = isTestnet(current.chainId, current.network)

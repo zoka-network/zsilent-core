@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * ZSilent Mainnet: la build de `-Pzsilent.network=mainnet` le pone
+ * ZSilent (la de la mainnet): la build de `-Pzsilent.network=mainnet` le pone
  * `-Dzsilent.network=mainnet` y el manifiesto de la mainnet. Una app por red
  * (D3 de docs/HOJA-MAINNET.md del nodo).
  */
@@ -34,7 +34,7 @@ class MainnetConfigTest {
 
             assertFalse(ZokaNetworkConfig.IsTestnet)
             assertEquals("Zoka Quantic · Mainnet", ZokaNetworkConfig.DisplayName)
-            assertEquals("ZSilent Mainnet", ZokaNetworkConfig.AppName)
+            assertEquals("ZSilent", ZokaNetworkConfig.AppName)
             assertEquals("ZOKA", ZokaNetworkConfig.Ticker)
             assertEquals(".zoka/quantic-mainnet", ZokaNetworkConfig.dataDir())
             assertEquals(3334, ZokaNetworkConfig.StratumPort)
@@ -67,6 +67,7 @@ class MainnetConfigTest {
     @Test
     fun the_testnet_build_is_as_before() {
         assertEquals("testnet", ZokaNetworkConfig.buildNetwork())
+        assertEquals("ZSilent Testnet", ZokaNetworkConfig.AppName)
         assertEquals("ZKA", ZokaNetworkConfig.ticker("testnet"))
         assertEquals(3333, ZokaNetworkConfig.stratumPort("testnet"))
         assertEquals("http://127.0.0.1:9140", ZokaNetworkConfig.defaultLocalApi("testnet"))

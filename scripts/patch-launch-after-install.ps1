@@ -1,8 +1,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$MsiPath,
-    # "ZSilent Mainnet" for the mainnet build (-Pzsilent.network=mainnet).
-    [string]$ProductName = "ZSilent Core",
+    # "ZSilent" for the mainnet build (-Pzsilent.network=mainnet).
+    [string]$ProductName = "ZSilent Testnet",
     [string]$DialogBitmap = "",
     [string]$BannerBitmap = ""
 )

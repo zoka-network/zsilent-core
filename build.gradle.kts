@@ -22,15 +22,17 @@ val binaryExt = if (hostOs.isWindows) ".exe" else ""
 val zokaExe = nodeRepoRoot.file("target/release/zoka$binaryExt")
 val zokahdExe = nodeRepoRoot.file("target/release/zokahd$binaryExt")
 // Una app por red (D3 de docs/HOJA-MAINNET.md del nodo): `-Pzsilent.network=mainnet`
-// arma ZSilent Mainnet, con el manifiesto de la mainnet, otro nombre y otro
-// código de actualización, así convive con ZSilent (testnet) en la misma PC.
-// Sin la propiedad sale la de la testnet, igual que siempre.
+// arma «ZSilent», la de la mainnet, con su manifiesto y otro código de
+// actualización, así convive con «ZSilent Testnet» en la misma PC. Sin la
+// propiedad sale la de la testnet. Los nombres los decidió el usuario el
+// 10/12; la testnet conserva su UpgradeCode y sus carpetas de datos, así que
+// quien tenía «ZSilent Core» se actualiza sin perder nada.
 val zsilentNetwork = (findProperty("zsilent.network") as String?)?.trim()?.ifBlank { null } ?: "testnet"
 if (zsilentNetwork !in setOf("testnet", "mainnet")) {
     throw GradleException("zsilent.network must be testnet or mainnet, not '$zsilentNetwork'")
 }
 val mainnetBuild = zsilentNetwork == "mainnet"
-val appName = if (mainnetBuild) "ZSilent Mainnet" else "ZSilent Core"
+val appName = if (mainnetBuild) "ZSilent" else "ZSilent Testnet"
 val upgradeCode = if (mainnetBuild) "B1F6F2A4-2C1D-4E55-9C2B-7A0D5E3C8F41" else "63E8B74E-A8E8-49F0-9E52-9DF7B48C6F95"
 // Desde la 4.0 ZSilent es de la red STARK v2: se empaqueta el manifiesto de la
 // testnet (el nodo trae el mismo compilado; la app solo lee su chain id), o el
