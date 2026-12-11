@@ -38,3 +38,46 @@ está en `ZOKA/docs/RELEASE-NODO-5.2.0.md`.
   verificado. Todo está en `build/release/5.2.0/publish/`.
 
 Publicar e instalar requieren el OK correspondiente del usuario.
+
+## Para lanzarla (cuando el usuario lo decida)
+
+El 10/12 el usuario prefirió lanzarla más adelante y dejar todo preparado.
+Todo lo que hace falta ya está armado:
+
+| Pieza | Dónde |
+| --- | --- |
+| MSI, manifiesto, sumas y firma | `build/release/5.2.0/publish/` de este worktree (`C:\tmp\zoka-wt\zsilent-520`) |
+| Texto de la release (inglés) | `build/release/5.2.0/release-body.md` |
+| Descarga en zoka.network | rama `zsilent-5.2.0` de zokaweb (`e1db859`) |
+| Aviso de Discord (borrador) | `ZOKA/discord-bot/notice.release-zsilent-5.2.0.json` |
+
+Pasos:
+
+1. **Comprobar que nada cambió.** En `publish/`, correr
+   `sha256sum -c SHA256SUMS.txt` y `zoka release verify` sobre
+   `SHA256SUMS.txt`. Si `main` de zsilent-core avanzó desde `f0144c5`, rearmar
+   el MSI.
+2. **Código.**
+   - `main` avanza a `release-5.2.0`, con la etiqueta `v5.2.0`;
+   - push a `origin` (GitHub) y a GitLab por el 443:
+     `GIT_SSH_COMMAND="ssh -i ~/.ssh/gitlab_zoka -o IdentitiesOnly=yes"`
+     `git push ssh://git@altssh.gitlab.com:443/zokanetwork/zsilent-core.git`.
+3. **Release.**
+   - `gh release create v5.2.0 --repo zoka-network/zsilent-core --draft`,
+     con `--notes-file release-body.md` y los cuatro archivos de `publish/`;
+   - comparar los tamaños y después `gh release edit --draft=false --latest`;
+   - bajarla de vuelta y verificar las sumas y la firma;
+   - a la 5.1.8, la nota «Superseded by 5.2.0».
+4. **Web.**
+   - rebasar `zsilent-5.2.0` sobre `main` de zokaweb si avanzó;
+   - correr `npx vitest run` y `npm run build`;
+   - push a los dos remotos y
+     `wrangler pages deploy dist --project-name=zokaweb` con la cuenta
+     `443112…`;
+   - comparar el bundle en vivo con el local.
+5. **Discord:** el usuario revisa el borrador, pone `"draft": false` y lo
+   manda.
+6. **PC** (con su pedido): el usuario cierra ZSilent;
+   `msiexec /i ZSilent-Core-5.2.0.msi /passive`; comprobar que `zoka.exe` y
+   `zokahd.exe` instalados sean los de la tabla; volver a abrirla con
+   `explorer.exe`. Así la clave 0 de la autoridad pasa al nodo 5.2.0.
