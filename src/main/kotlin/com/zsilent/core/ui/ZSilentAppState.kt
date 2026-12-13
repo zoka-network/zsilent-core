@@ -9,6 +9,7 @@ import com.zsilent.core.core.storage.SetupStore
 import com.zsilent.core.core.tor.TorLaunchConfig
 import com.zsilent.core.core.tor.TorSupervisor
 import com.zsilent.core.core.wallet.WalletService
+import com.zsilent.core.core.wallet.localWalletFolders
 import com.zsilent.core.core.wallet.ViewKeyScope
 import com.zsilent.core.core.wallet.WalletBackupResult
 import com.zsilent.core.core.wallet.WalletCreationResult
@@ -2178,18 +2179,49 @@ class ZSilentAppState(
     }
 
     private fun deleteLocalWalletFiles(): Int {
-        val network = ZokaNetworkConfig.Network.ifBlank { "mainnet" }
-        val walletRoot = File(File(cli.dataRoot, ".zoka"), network).canonicalFile
-        val targets = listOf(
-            File(walletRoot, "private_wallets"),
-            File(walletRoot, "wallets")
-        )
+        // Quantic keeps its wallets in `.zoka/quantic-<red>-v3/wallets`; until
+        // 5.3.0 the reset only emptied the v1 folders and left them there.
         var deletedEntries = 0
-        targets.forEach { target ->
+        localWalletFolders(cli.dataRoot, ZokaNetworkConfig.Network).forEach { target ->
             if (!target.exists()) return@forEach
-            deletedEntries += deleteDirectoryTreeWithin(target, walletRoot)
+            deletedEntries += deleteDirectoryTreeWithin(target, target.parentFile)
         }
         return deletedEntries
+    }
+
+    /**
+     * Saca una wallet de esta PC, sin tocar las demás: su archivo cifrado y su
+     * estado guardado. Las monedas siguen en la cadena y vuelven con la frase.
+     * Si era la elegida, queda elegida otra. La última no se saca por acá: para
+     * eso está «Clear all data».
+     */
+    fun removeWallet(address: String) {
+        val current = _uiState.value
+        val wallet = current.wallets.firstOrNull { it.address == address } ?: return
+        if (current.walletBusy || current.wallets.size < 2) return
+        update { it.copy(walletBusy = true, walletError = null) }
+        scope.launch {
+            runCatching { walletService.removeWallet(wallet.name) }
+                .onSuccess { deleted ->
+                    val wasActive = _uiState.value.activeWalletAddress == wallet.address
+                    update {
+                        it.copy(
+                            wallets = it.wallets.filter { other -> other.address != wallet.address },
+                            managedWallets = it.managedWallets - wallet.name,
+                            managedWalletAddresses = it.managedWalletAddresses - wallet.address,
+                            walletBusy = false
+                        )
+                    }
+                    appendLog(RuntimeLog("app", "Removed wallet ${wallet.name} from this device ($deleted file(s)). Its coins stay on the chain."))
+                    val next = _uiState.value.wallets.firstOrNull()
+                    if (wasActive && next != null) selectWallet(next.name) else persistCurrentSetup()
+                }
+                .onFailure { error ->
+                    val message = PrivacyGuards.redactForLog(error.message ?: "Could not remove the wallet.")
+                    appendLog(RuntimeLog("app", "Removing wallet ${wallet.name} failed: $message"))
+                    update { it.copy(walletBusy = false, walletError = "Could not remove ${wallet.name}: $message") }
+                }
+        }
     }
 
     private fun deleteDirectoryTreeWithin(target: File, allowedRoot: File): Int {
@@ -3773,7 +3805,7 @@ class ZSilentAppState(
         return when {
             trimmed.contains("already exists", ignoreCase = true) -> {
                 if (isRestore) {
-                    "A wallet with this name already exists and ZSilent could not find a free variant. Open the Wallet panel, delete or rename the previous wallet, then try the restore again."
+                    "A wallet with this name already exists and ZSilent could not find a free variant. Open Settings, Wallets, remove the previous wallet, then try the restore again."
                 } else {
                     "A wallet with this name already exists. Pick a different account name."
                 }

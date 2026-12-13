@@ -460,6 +460,17 @@ class WalletService(private val cli: ZokaCli) {
     }
 
     /**
+     * Saca la wallet `name` de esta PC: su archivo cifrado y los que lo
+     * acompañan. Las monedas siguen en la cadena; para volver a usarla hace
+     * falta su frase. Espera a que termine cualquier comando de wallet en
+     * curso. Devuelve cuántos archivos borró.
+     */
+    suspend fun removeWallet(name: String, network: String = ZokaNetworkConfig.Network): Int =
+        withContext(Dispatchers.IO) {
+            cli.withZokaCommandLock { removeWalletFiles(walletsFolder(cli.dataRoot, network), name) }
+        }
+
+    /**
      * De qué sale el Zoka ID del destinatario (docs/ZOKA-ID.md del nodo), sin
      * abrir ninguna wallet: en la testnet, la corta canónica de una dirección
      * completa, corta o de un exchange; en la mainnet, la dirección entera con
@@ -695,3 +706,42 @@ private data class QwBackup(val name: String = "", val backup: String = "")
 
 @Serializable
 private data class QwChanged(val name: String = "", val changed: Boolean = false)
+
+/** Where `zoka quantic-pq-wallet --dir <red>` keeps the wallets of `network`. */
+internal fun walletsFolder(dataRoot: File, network: String): File =
+    File(File(dataRoot, ZokaNetworkConfig.dataDir(network)), "wallets")
+
+/**
+ * Every folder that holds wallet files of `network`: the Quantic one
+ * (`.zoka/quantic-<red>-v3/wallets`) and the two of the v1 (`.zoka/<red>`),
+ * which earlier versions used.
+ */
+internal fun localWalletFolders(dataRoot: File, network: String): List<File> {
+    val legacy = File(File(dataRoot, ".zoka"), network.ifBlank { "mainnet" })
+    return listOf(walletsFolder(dataRoot, network), File(legacy, "private_wallets"), File(legacy, "wallets"))
+}
+
+/**
+ * Deletes wallet `name` from `folder`: `<name>.json`, the wallet itself, and
+ * the files the node keeps beside it (`<name>.json.light`, its sealed state;
+ * `<name>.json.stark-pending`; `<name>.json.stark-lock`). Nothing else in the
+ * folder is touched. The name follows the node's rule, so it can never reach
+ * outside the folder.
+ */
+internal fun removeWalletFiles(folder: File, name: String): Int {
+    val valid = name.isNotEmpty() && name.length <= 64 && !name.startsWith(".") &&
+        name.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' || it == '.' }
+    require(valid) { "Not a wallet name: $name" }
+    val root = folder.canonicalFile
+    val wallet = File(root, "$name.json")
+    require(wallet.isFile) { "There is no wallet named $name on this device." }
+    val sidecars = root.listFiles { file -> file.isFile && file.name.startsWith("$name.json.") }.orEmpty()
+    var deleted = 0
+    // The wallet first: once it is gone, nothing can open the files beside it.
+    (listOf(wallet) + sidecars).forEach { file ->
+        check(file.canonicalFile.parentFile == root) { "Refusing to delete outside the wallets folder" }
+        if (!file.delete() && file.exists()) error("Could not delete ${file.name}")
+        deleted += 1
+    }
+    return deleted
+}

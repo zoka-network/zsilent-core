@@ -131,6 +131,7 @@ import com.zsilent.core.ui.components.MonoText
 import com.zsilent.core.ui.components.Panel
 import com.zsilent.core.ui.components.SegmentedSelector
 import com.zsilent.core.ui.components.ZLabel
+import com.zsilent.core.ui.components.ZInput
 import com.zsilent.core.ui.components.Stat
 import com.zsilent.core.ui.components.PanelHeader
 import com.zsilent.core.ui.components.PasswordField
@@ -4206,6 +4207,8 @@ private fun SettingsNetworkPage(ui: ZSilentUiState, appState: ZSilentAppState) {
  */
 @Composable
 private fun SettingsWalletsPage(ui: ZSilentUiState, appState: ZSilentAppState) {
+    // The wallet whose removal is being confirmed, by address.
+    var removing by remember { mutableStateOf<String?>(null) }
     Panel(title = "Accounts", meta = "${ui.wallets.size} on this device") {
         if (ui.wallets.isEmpty()) {
             EmptyState("No wallets yet.")
@@ -4241,10 +4244,67 @@ private fun SettingsWalletsPage(ui: ZSilentUiState, appState: ZSilentAppState) {
                             size = ZButtonSize.Small,
                         ) { ZButtonText("Set default") }
                     }
+                    if (ui.wallets.size > 1 && removing != wallet.address) {
+                        ZButton(
+                            onClick = { removing = wallet.address },
+                            variant = ZButtonVariant.Ghost,
+                            size = ZButtonSize.Small,
+                            enabled = !ui.walletBusy,
+                        ) { ZButtonText("Remove") }
+                    }
+                }
+                if (removing == wallet.address) {
+                    RemoveWalletConfirmation(
+                        name = wallet.name,
+                        busy = ui.walletBusy,
+                        onCancel = { removing = null },
+                        onConfirm = {
+                            appState.removeWallet(wallet.address)
+                            removing = null
+                        }
+                    )
                 }
             }
+            if (ui.wallets.size == 1) {
+                HintText("The only wallet on this device is removed from Danger zone, with Clear all data.")
+            }
         }
+        ui.walletError?.let { ErrorText(it) }
         HintText("Exportar e importar backups se hace desde la pantalla Wallet, donde están los formularios de ruta y contraseña.")
+    }
+}
+
+/**
+ * Asks before a wallet leaves this PC: its recovery phrase is the only way
+ * back, so the person confirms they have it and types the wallet's name.
+ */
+@Composable
+private fun RemoveWalletConfirmation(name: String, busy: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    var hasPhrase by remember(name) { mutableStateOf(false) }
+    var typed by remember(name) { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = ZTheme.spacing.row),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            "This removes $name from this PC: its encrypted file and its saved state. Its coins stay on the " +
+                "chain. To use it again, restore it with its 24-word recovery phrase.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        ToggleRow("I have this wallet's recovery phrase", hasPhrase) { hasPhrase = it }
+        ZLabel("Type the wallet's name to confirm")
+        ZInput(value = typed, onValueChange = { typed = it }, modifier = Modifier.fillMaxWidth(), placeholder = name)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ZButton(onClick = onCancel, variant = ZButtonVariant.Outline, size = ZButtonSize.Small) {
+                ZButtonText("Cancel")
+            }
+            ZButton(
+                onClick = onConfirm,
+                variant = ZButtonVariant.Danger,
+                size = ZButtonSize.Small,
+                enabled = hasPhrase && typed.trim() == name && !busy,
+            ) { ZButtonText("Remove wallet") }
+        }
     }
 }
 
