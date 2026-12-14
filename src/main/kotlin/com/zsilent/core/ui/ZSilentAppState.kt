@@ -9,6 +9,7 @@ import com.zsilent.core.core.storage.SetupStore
 import com.zsilent.core.core.tor.TorLaunchConfig
 import com.zsilent.core.core.tor.TorSupervisor
 import com.zsilent.core.core.wallet.WalletService
+import com.zsilent.core.core.wallet.localWalletFolders
 import com.zsilent.core.core.wallet.ViewKeyScope
 import com.zsilent.core.core.wallet.WalletBackupResult
 import com.zsilent.core.core.wallet.WalletCreationResult
@@ -2178,16 +2179,12 @@ class ZSilentAppState(
     }
 
     private fun deleteLocalWalletFiles(): Int {
-        val network = ZokaNetworkConfig.Network.ifBlank { "mainnet" }
-        val walletRoot = File(File(cli.dataRoot, ".zoka"), network).canonicalFile
-        val targets = listOf(
-            File(walletRoot, "private_wallets"),
-            File(walletRoot, "wallets")
-        )
+        // Quantic keeps its wallets in `.zoka/quantic-<red>-v3/wallets`; until
+        // 5.3.0 the reset only emptied the v1 folders and left them there.
         var deletedEntries = 0
-        targets.forEach { target ->
+        localWalletFolders(cli.dataRoot, ZokaNetworkConfig.Network).forEach { target ->
             if (!target.exists()) return@forEach
-            deletedEntries += deleteDirectoryTreeWithin(target, walletRoot)
+            deletedEntries += deleteDirectoryTreeWithin(target, target.parentFile)
         }
         return deletedEntries
     }
