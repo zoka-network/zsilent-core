@@ -689,3 +689,17 @@ private data class QwBackup(val name: String = "", val backup: String = "")
 
 @Serializable
 private data class QwChanged(val name: String = "", val changed: Boolean = false)
+
+/** Where `zoka quantic-pq-wallet --dir <red>` keeps the wallets of `network`. */
+internal fun walletsFolder(dataRoot: File, network: String): File =
+    File(File(dataRoot, ZokaNetworkConfig.dataDir(network)), "wallets")
+
+/**
+ * Every folder that holds wallet files of `network`: the Quantic one
+ * (`.zoka/quantic-<red>-v3/wallets`) and the two of the v1 (`.zoka/<red>`),
+ * which earlier versions used.
+ */
+internal fun localWalletFolders(dataRoot: File, network: String): List<File> {
+    val legacy = File(File(dataRoot, ".zoka"), network.ifBlank { "mainnet" })
+    return listOf(walletsFolder(dataRoot, network), File(legacy, "private_wallets"), File(legacy, "wallets"))
+}
