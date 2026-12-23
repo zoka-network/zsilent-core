@@ -1024,7 +1024,9 @@ private fun WalletBreakdownRow(ui: ZSilentUiState, activeWallet: LocalWallet?) {
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Las cuatro a la misma altura: el detalle de "Pending" ocupa dos líneas
+        // mientras hay un envío sin minar y estiraba solo esa tarjeta.
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             com.zsilent.core.ui.onboarding.NoirMetricCard(
                 label    = "Spendable",
                 value    = if (hidden) "••••" else formatZkaCompact(spendableAtoms),
@@ -1284,7 +1286,8 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                 val fee = ui.sendFeeEstimate
                 com.zsilent.core.ui.onboarding.NoirSection(title = "Review transfer", meta = "private · shielded") {
                     com.zsilent.core.ui.onboarding.NoirKeyValue("From", selectedWallet?.name ?: "selected wallet")
-                    com.zsilent.core.ui.onboarding.NoirKeyValue("Amount", fee?.amount ?: "$amount ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}", mono = true)
+                    // La estimación trae el monto sin moneda: la comisión, en cambio, sí la trae.
+                    com.zsilent.core.ui.onboarding.NoirKeyValue("Amount", "${fee?.amount ?: amount} ${com.zsilent.core.config.ZokaNetworkConfig.Ticker}", mono = true)
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Fee", fee?.fee ?: "estimated on sign", mono = true)
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Recipient", "${address.take(16)}…${address.takeLast(8)}", mono = true)
                     if (memo.isNotBlank()) com.zsilent.core.ui.onboarding.NoirKeyValue("Memo", memo.take(60) + if (memo.length > 60) "…" else "")
