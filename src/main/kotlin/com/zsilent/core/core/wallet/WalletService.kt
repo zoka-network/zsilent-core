@@ -33,7 +33,9 @@ data class WalletSummary(
 data class WalletCreationResult(
     val name: String,
     val address: String,
-    val recoveryPhrase: String?
+    val recoveryPhrase: String?,
+    /** La dirección que se comparte (`ZQ…` en la mainnet); vacía si el nodo no la dio. */
+    val shortAddress: String = ""
 )
 
 data class WalletBackupResult(
@@ -286,7 +288,7 @@ class WalletService(private val cli: ZokaCli) {
     ): WalletCreationResult = withContext(Dispatchers.IO) {
         require(name.isNotBlank()) { "wallet name is required" }
         val reply: QwCreated = runJson(quanticArgs("new", network) + listOf("--name", name), password)
-        WalletCreationResult(name = reply.name, address = reply.address, recoveryPhrase = reply.recoveryPhrase)
+        WalletCreationResult(name = reply.name, address = reply.address, recoveryPhrase = reply.recoveryPhrase, shortAddress = reply.shortAddress)
     }
 
     /** Siempre 24 palabras en Quantic, se pida lo que se pida. */
@@ -312,7 +314,7 @@ class WalletService(private val cli: ZokaCli) {
                 password,
                 extraEnv = mapOf(PHRASE_ENV to String(seed))
             )
-            WalletCreationResult(name = reply.name, address = reply.address, recoveryPhrase = null)
+            WalletCreationResult(name = reply.name, address = reply.address, recoveryPhrase = null, shortAddress = reply.shortAddress)
         } finally {
             seed.fill('\u0000')
         }
@@ -681,6 +683,7 @@ private data class QwSend(val txid: String = "", @SerialName("fee_atoms") val fe
 private data class QwCreated(
     val name: String = "",
     val address: String = "",
+    @SerialName("short_address") val shortAddress: String = "",
     @SerialName("recovery_phrase") val recoveryPhrase: String? = null
 )
 

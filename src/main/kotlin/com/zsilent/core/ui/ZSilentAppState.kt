@@ -84,6 +84,8 @@ data class ZSilentUiState(
     val onboardingBusy: Boolean = false,
     val onboardingError: String? = null,
     val onboardingWalletAddress: String = "",
+    /** La corta de la wallet recién creada o restaurada: la que muestra el resumen. */
+    val onboardingShortAddress: String = "",
     val onboardingRecoveryPhrase: String? = null,
     val onboardingRecoveryConfirmed: Boolean = false,
     val selectedSection: AppSection = AppSection.Dashboard,
@@ -770,6 +772,9 @@ class ZSilentAppState(
                 rawPassword.toCharArray()
             )
         }
+        // "Run full node by default" vale desde ya: sin esto el nodo quedaba
+        // apagado hasta el próximo desbloqueo y la wallet nueva no veía nada.
+        maybeAutoStartNode()
     }
 
     fun toggleBalances() {
@@ -3776,6 +3781,7 @@ class ZSilentAppState(
                         onboardingStep = OnboardingStep.Account,
                         onboardingWalletName = resolved.name,
                         onboardingWalletAddress = resolved.address,
+                        onboardingShortAddress = resolved.shortAddress,
                         walletName = resolved.name,
                         managedWalletName = resolved.name,
                         managedWallets = listOf(resolved.name),

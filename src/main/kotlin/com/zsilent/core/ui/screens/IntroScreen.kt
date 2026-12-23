@@ -186,7 +186,7 @@ private fun TitleBar() {
                 modifier = Modifier.size(12.dp)
             )
             Text(
-                "ZSILENT CORE",
+                com.zsilent.core.config.ZokaNetworkConfig.AppName.uppercase(),
                 style = ZTheme.text.navGroup,
                 color = scheme.onSurfaceVariant
             )
@@ -206,7 +206,7 @@ private fun BrandColumn(ready: Boolean, onLaunch: () -> Unit, modifier: Modifier
             com.zsilent.core.ui.onboarding.NoirBrandBadge(size = 40.dp)
             Column {
                 Text("ZSilent", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
-                QuanticWordmark(style = ZTheme.text.navGroup, suffix = "TESTNET")
+                QuanticWordmark(style = ZTheme.text.navGroup, suffix = com.zsilent.core.ui.onboarding.networkSuffix())
             }
         }
 

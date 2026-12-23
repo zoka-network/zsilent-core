@@ -12,12 +12,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -364,7 +366,7 @@ fun OnboardingShell(
                             color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.titleMedium
                         )
-                        QuanticWordmark(style = ZTheme.text.navGroup, suffix = "TESTNET")
+                        QuanticWordmark(style = ZTheme.text.navGroup, suffix = networkSuffix())
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -389,11 +391,15 @@ fun OnboardingShell(
                     .weight(1f, fill = true),
                 contentAlignment = Alignment.TopCenter
             ) {
+                // Cada paso arranca arriba, y la barra deja ver que hay más
+                // abajo: en una pantalla de 1360×768 la ventana de fábrica no
+                // muestra la cuarta casilla ni las palabras 21 a 24.
+                val stepScroll = remember(step) { ScrollState(0) }
                 Column(
                     modifier = Modifier
                         .widthIn(max = 860.dp)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(stepScroll),
                     verticalArrangement = Arrangement.spacedBy(ZTheme.spacing.gap)
                 ) {
                     content()
@@ -405,6 +411,11 @@ fun OnboardingShell(
                         )
                     }
                 }
+                androidx.compose.foundation.VerticalScrollbar(
+                    adapter = androidx.compose.foundation.rememberScrollbarAdapter(stepScroll),
+                    style = com.zsilent.core.ui.theme.zScrollbarStyle(),
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                )
             }
 
             Spacer(Modifier.height(24.dp))
@@ -453,7 +464,7 @@ private fun StepProgress(current: OnboardingStep) {
                 color = scheme.onSurfaceVariant
             )
             Text(
-                current.name.uppercase(),
+                stepLabel(current),
                 style = ZTheme.text.eyebrow,
                 color = scheme.onSurfaceVariant
             )
@@ -814,7 +825,7 @@ fun WordChip(
 @Composable
 fun WelcomeStepNoir() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ScreenEyebrow("Welcome · Testnet")
+        ScreenEyebrow("Welcome · ${networkSuffix().lowercase().replaceFirstChar { it.uppercase() }}")
         QuanticWordmark(style = ZTheme.text.brandHero)
         QuanticTagline()
         ScreenBody(
@@ -830,7 +841,10 @@ fun WelcomeStepNoir() {
                 "zero-knowledge transfer flow under your sole control."
         )
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)
+        ) {
             FeatureBlock(
                 Icons.Outlined.Lock,
                 "Self-custody",
@@ -840,7 +854,7 @@ fun WelcomeStepNoir() {
             FeatureBlock(
                 Icons.Outlined.ShieldMoon,
                 "Privacy first",
-                "Hidden amounts and parties (Halo 2), notes sealed with post-quantum X-Wing.",
+                "Hidden amounts and parties with STARK proofs, notes sealed with post-quantum X-Wing.",
                 Modifier.weight(1f)
             )
             FeatureBlock(
@@ -858,6 +872,7 @@ private fun FeatureBlock(icon: androidx.compose.ui.graphics.vector.ImageVector, 
     val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = modifier
+            .fillMaxHeight()
             .background(NoirSurfaceElev, shape)
             .border(BorderStroke(1.dp, NoirOutline), shape)
             .padding(14.dp),
@@ -1076,6 +1091,26 @@ fun RecoveryRevealStepNoir(ui: ZSilentUiState) {
             accent = NoirError
         )
 
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (revealed) {
+                SecondaryButton("Hide phrase") { revealed = false }
+            } else {
+                SecondaryButton("Reveal phrase") { revealed = true }
+            }
+            if (revealed && !canConfirm) {
+                Text(
+                    "Read carefully. The continue button unlocks in a moment.",
+                    color = NoirTextSubtle,
+                    fontSize = 11.sp
+                )
+            } else if (canConfirm) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = NoirSuccess, modifier = Modifier.size(14.dp))
+                    Text("Ready. Continue when you have it written down.", color = NoirTextMuted, fontSize = 11.sp)
+                }
+            }
+        }
+
         val cols = 4
         val rows = (words.size + cols - 1) / cols
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1094,26 +1129,6 @@ fun RecoveryRevealStepNoir(ui: ZSilentUiState) {
                             Spacer(Modifier.weight(1f))
                         }
                     }
-                }
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (revealed) {
-                SecondaryButton("Hide phrase") { revealed = false }
-            } else {
-                SecondaryButton("Reveal phrase") { revealed = true }
-            }
-            if (revealed && !canConfirm) {
-                Text(
-                    "Read carefully. The continue button unlocks in a moment.",
-                    color = NoirTextSubtle,
-                    fontSize = 11.sp
-                )
-            } else if (canConfirm) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = NoirSuccess, modifier = Modifier.size(14.dp))
-                    Text("Ready. Continue when you have it written down.", color = NoirTextMuted, fontSize = 11.sp)
                 }
             }
         }
@@ -1330,7 +1345,7 @@ fun AccountStepNoir(ui: ZSilentUiState) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             DetailRow("Account", ui.onboardingWalletName.ifBlank { "main" })
-            DetailRow("Receive address", ui.onboardingWalletAddress)
+            DetailRow("Receive address", ui.onboardingShortAddress.ifBlank { ui.onboardingWalletAddress })
             DetailRow("Auto-lock", "${ui.onboardingAutoLockMinutes} minutes")
             DetailRow("Encryption", "device-local")
         }
@@ -1745,3 +1760,11 @@ fun formatTimeAgo(unixSeconds: Long, nowMillis: Long = System.currentTimeMillis(
         else -> "${deltaSec / 86_400}d ago"
     }
 }
+
+/** Lo que va después de ZOKA QUANTIC en la marca: la red de esta build. */
+fun networkSuffix(): String =
+    if (com.zsilent.core.config.ZokaNetworkConfig.IsTestnet) "TESTNET" else "MAINNET"
+
+/** El nombre del paso para leer: `SelfCustody` → `SELF CUSTODY`. */
+private fun stepLabel(step: OnboardingStep): String =
+    step.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").uppercase()
