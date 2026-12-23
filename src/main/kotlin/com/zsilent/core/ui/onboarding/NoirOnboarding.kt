@@ -1586,7 +1586,10 @@ fun NoirMetricCard(
         shadowElevation = 0.dp,
         tonalElevation = 0.dp
     ) {
+        // fillMaxHeight + el espaciador: en una fila de alto común (IntrinsicSize)
+        // el borde llega abajo y la curva queda al pie en todas las tarjetas.
         Column(modifier = Modifier
+            .fillMaxHeight()
             .background(NoirCardGradient, shape)
                 .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1598,6 +1601,7 @@ fun NoirMetricCard(
                 fontSize = 20.sp, fontFamily = FontFamily.Monospace, maxLines = 1
             )
             if (detail != null) Text(detail, color = NoirTextSubtle, fontSize = 10.sp)
+            Spacer(Modifier.weight(1f))
             // Line graph with fill gradient — no colored strip
             NoirSparklineGradient(samples = samples, accent = accent,
                 modifier = Modifier.fillMaxWidth().height(32.dp))
