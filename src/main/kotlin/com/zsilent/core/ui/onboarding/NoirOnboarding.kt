@@ -1485,7 +1485,8 @@ fun DashboardReadyStepNoir(ui: ZSilentUiState) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             DetailRow("Account", ui.onboardingWalletName.ifBlank { "main" })
-            DetailRow("Address", ui.onboardingWalletAddress.ifBlank { "not available" })
+            // La corta, como en "Account ready": la completa (ZQKEY…) ocupa media pantalla.
+            DetailRow("Address", ui.onboardingShortAddress.ifBlank { ui.onboardingWalletAddress }.ifBlank { "not available" })
             DetailRow("Status", "locked, ready to unlock")
             DetailRow("Auto-lock", "${ui.onboardingAutoLockMinutes} min")
         }
