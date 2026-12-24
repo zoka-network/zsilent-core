@@ -1069,13 +1069,15 @@ private fun ExplorerSupplyPanel(ui: ZSilentUiState) {
  *
  * Aritmética entera a propósito: convertir a decimal antes de formatear
  * redondea el último dígito, y este número se muestra precisamente porque se
- * quiere exacto.
+ * quiere exacto. Los ceros finales de los decimales no suman nada y, con
+ * cifras de ocho dígitos, cortaban la tarjeta con «…» en una ventana chica.
  */
-private fun formatZkaExact(atoms: Long): String {
+internal fun formatZkaExact(atoms: Long): String {
     val whole = atoms / ATOMS_PER_ZKA_EXPLORER
     val frac = atoms % ATOMS_PER_ZKA_EXPLORER
     val grouped = whole.toString().reversed().chunked(3).joinToString(",").reversed()
-    return "$grouped.${frac.toString().padStart(6, '0')}"
+    val decimals = frac.toString().padStart(6, '0').trimEnd('0')
+    return if (decimals.isEmpty()) grouped else "$grouped.$decimals"
 }
 
 private const val ATOMS_PER_ZKA_EXPLORER = 1_000_000L

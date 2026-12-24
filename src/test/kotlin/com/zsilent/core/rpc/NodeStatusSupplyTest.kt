@@ -1,5 +1,6 @@
 package com.zsilent.core.rpc
 
+import com.zsilent.core.ui.screens.formatZkaExact
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,5 +28,15 @@ class NodeStatusSupplyTest {
     fun nothing_left_is_never_negative() {
         val stats = V2Status(issuedAtoms = QUANTIC_MAX_SUPPLY_ATOMS + 1).toStats()
         assertEquals(0L, stats.remainingSupplyAtoms)
+    }
+
+    @Test
+    fun the_panel_figures_are_exact_without_trailing_zeros() {
+        val format = ::formatZkaExact
+        assertEquals("23,000,000", format(QUANTIC_MAX_SUPPLY_ATOMS))
+        assertEquals("5,000,312", format(5_000_312_000_000L))
+        assertEquals("5,000,216.0042", format(5_000_216_004_200L))
+        assertEquals("0.000001", format(1L))
+        assertEquals("0", format(0L))
     }
 }
