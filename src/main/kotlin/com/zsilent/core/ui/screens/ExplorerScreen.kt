@@ -1038,7 +1038,7 @@ private fun ExplorerSupplyPanel(ui: ZSilentUiState) {
             horizontalArrangement = Arrangement.spacedBy(1.dp)
         ) {
             StatusCard(
-                "In circulation",
+                "Emitted",
                 formatZkaExact(emitted),
                 "${com.zsilent.core.config.ZokaNetworkConfig.Ticker} emitted so far",
                 Modifier.weight(1f)

@@ -971,7 +971,7 @@ private fun DashboardMiningPanel(
             if (listening) {
                 "XMRig mines against ${stratum?.listening}; each block pays the address its miner logs in with. The counts start with the node."
             } else {
-                "Turn the Stratum on in its section to mine with XMRig: the testnet has no built-in miner."
+                "Turn the Stratum on in its section to mine with XMRig: ZSilent has no built-in miner."
             }
         )
     }

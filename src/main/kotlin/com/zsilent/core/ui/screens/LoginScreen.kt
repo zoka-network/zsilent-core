@@ -190,7 +190,7 @@ fun LoginContent(
                 NoirBrandBadge(size = 40.dp)
                 Column {
                     Text("ZSilent", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
-                    QuanticWordmark(style = ZTheme.text.navGroup, suffix = "TESTNET · LOCKED")
+                    QuanticWordmark(style = ZTheme.text.navGroup, suffix = "${com.zsilent.core.ui.onboarding.networkSuffix()} · LOCKED")
                 }
             }
 

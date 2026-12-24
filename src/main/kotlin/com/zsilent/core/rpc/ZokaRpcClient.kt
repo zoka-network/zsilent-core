@@ -263,10 +263,15 @@ data class V2Directory(
 
 private const val ATOMS_PER_ZKA = 1_000_000.0
 
+/** El tope de las dos redes Quantic (`MAX_SUPPLY` del pool del nodo): 23 millones. */
+internal const val QUANTIC_MAX_SUPPLY_ATOMS = 23_000_000L * 1_000_000L
+
 internal fun V2Status.toStats() = NodeStats(
     height = height,
     emissionZka = issuedAtoms / ATOMS_PER_ZKA,
     totalSupplyEmittedAtoms = issuedAtoms,
+    maxSupplyAtoms = QUANTIC_MAX_SUPPLY_ATOMS,
+    remainingSupplyAtoms = (QUANTIC_MAX_SUPPLY_ATOMS - issuedAtoms).coerceAtLeast(0L),
     lastBlockTime = tipTimestamp,
     connectedPeers = peers.connected,
     minersOnline = (stratum?.miners ?: 0).toLong(),
