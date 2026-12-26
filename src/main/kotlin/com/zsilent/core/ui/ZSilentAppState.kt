@@ -344,6 +344,13 @@ class ZSilentAppState(
             val managedWalletAddresses = (setup.managedWalletAddresses + setup.walletAddress + setup.managedWallets)
                 .filter { it.isZokaAddress() }
                 .distinct()
+            // Tor mode stays as the user left it. Until 5.5.1 the start turned
+            // it off every time (code from before Tor mode existed, 4.0.5), so
+            // after a restart the pre-login node went out directly, with the
+            // PC's IP in view (bug bounty report, 26/12/2026). If this PC can
+            // no longer use it, it stays off and the log says why.
+            val torBlocked = if (setup.torEnabled) torModeBlockedReason() else null
+            val torMode = restoredTorMode(setup.torEnabled, torBlocked)
             update {
                 it.copy(
                     onboardingComplete = true,
@@ -367,8 +374,9 @@ class ZSilentAppState(
                     stratumEnabled = setup.stratumEnabled,
                     stratumAllowLan = setup.stratumAllowLan,
                     manualPeers = setup.manualPeers,
-                    // El nodo v2 no usa Tor: aunque un setup lo pida, queda apagado.
-                    torEnabled = false,
+                    torEnabled = torMode,
+                    // The v1 Tor fields (Tor only, managed Tor, onion seed)
+                    // are not used by the v2 node and stay off.
                     torOnly = false,
                     torSocksHost = setup.torSocksHost,
                     torSocksPort = setup.torSocksPort,
@@ -380,6 +388,9 @@ class ZSilentAppState(
                     lockMessage = "Unlock ${defaultWallet} to continue.",
                     selectedSection = AppSection.Dashboard
                 )
+            }
+            torBlocked?.let { reason ->
+                appendLog(RuntimeLog("privacy", "Tor mode was on, but it stays off on this start: $reason", level = LogLevel.Warning))
             }
             // Empezar a bajar bloques ya, con el usuario todavia en el login.
             //
@@ -3856,6 +3867,14 @@ private fun OnboardingStep.previous(): OnboardingStep = when (this) {
     OnboardingStep.Tutorial -> OnboardingStep.Privacy
     OnboardingStep.Dashboard -> OnboardingStep.Tutorial
 }
+
+/**
+ * Tor mode on a new start: what the user saved, unless this PC can no longer
+ * use it (`blockedReason`, from `torModeBlockedReason`). Never on when the
+ * user had it off.
+ */
+internal fun restoredTorMode(saved: Boolean, blockedReason: String?): Boolean =
+    saved && blockedReason == null
 
 /**
  * Normaliza lo que alguien pegó en Peers Tor a un multiaddr válido.
