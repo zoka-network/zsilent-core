@@ -3730,6 +3730,17 @@ class ZSilentAppState(
         if (snapshot.onboardingBusy) return
         val recoveryPhrase = (snapshot.onboardingRecoveryPhrase ?: snapshot.onboardingSeedPhrase).trim()
         val isRestore = snapshot.walletSetupMode == WalletSetupMode.ImportSeed
+        // The wallet is always made from the phrase the user saw and confirmed.
+        // Without it there is nothing to make it from: making one with `new`
+        // would draw another seed, which that phrase does not restore.
+        if (recoveryPhrase.isBlank()) {
+            update {
+                it.copy(
+                    onboardingError = "The recovery phrase is missing. Go back and make it again."
+                )
+            }
+            return
+        }
         update {
             it.copy(
                 onboardingStep = OnboardingStep.Account,
@@ -3747,22 +3758,16 @@ class ZSilentAppState(
             var resolved: WalletCreationResult? = null
             for (candidate in nameCandidates) {
                 val attempt = runCatching {
-                    if (isRestore) {
-                        walletService.importFromSeed(
-                            name = candidate,
-                            seed = recoveryPhrase.toCharArray(),
-                            password = snapshot.onboardingPassword.toCharArray()
-                        )
-                    } else {
-                        // Create-new flow normally happens earlier via
-                        // prepareOnboardingRecoveryPhrase, but if it somehow
-                        // re-enters here we still try.
-                        walletService.createWallet(
-                            name = candidate,
-                            password = snapshot.onboardingPassword.toCharArray(),
-                            seedWords = snapshot.seedWordCount.words
-                        )
-                    }
+                    // A new wallet too is made from its phrase: the one
+                    // prepareOnboardingRecoveryPhrase drew, showed and had the
+                    // user confirm. Until 5.5.1 it was made with `new`, which
+                    // draws a seed of its own, so the phrase written down
+                    // restored another wallet (bug bounty report, 26/12/2026).
+                    walletService.importFromSeed(
+                        name = candidate,
+                        seed = recoveryPhrase.toCharArray(),
+                        password = snapshot.onboardingPassword.toCharArray()
+                    )
                 }
                 if (attempt.isSuccess) {
                     resolved = attempt.getOrNull()
