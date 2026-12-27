@@ -1761,6 +1761,35 @@ private fun MoreAddressesPanel(ui: ZSilentUiState, appState: ZSilentAppState) {
                 style = MaterialTheme.typography.bodySmall,
                 color = muted
             )
+            ui.receiveAddressHistoryNote?.let { note ->
+                val warning = ZTheme.semantics.warning
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(warning.copy(alpha = 0.08f), MaterialTheme.shapes.small)
+                        .border(BorderStroke(1.dp, warning.copy(alpha = 0.30f)), MaterialTheme.shapes.small)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "Earlier payments on this address",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = warning
+                    )
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (ui.walletBalance?.pendingPayment == true) {
+                        Text(
+                            "A payment is currently waiting to be mined. Do not move the wallet state file or restore from the start until that payment is mined.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ZTheme.semantics.danger
+                        )
+                    }
+                }
+            }
             ui.receiveAddressError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
     }
