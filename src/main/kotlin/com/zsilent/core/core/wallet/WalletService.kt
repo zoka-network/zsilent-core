@@ -730,6 +730,84 @@ private data class QwBackup(val name: String = "", val backup: String = "")
 @Serializable
 private data class QwChanged(val name: String = "", val changed: Boolean = false)
 
+internal enum class WalletStateErrorKind {
+    UnreadableState,
+    LeftoverOtherWalletState,
+    LeftoverFewerAddressesState
+}
+
+/**
+ * Classifies the wallet-state (`.light`) safety errors added to
+ * `zoka quantic-pq-wallet` in the 26/12/2026 bug bounty fixes.
+ */
+internal fun classifyWalletStateError(message: String?): WalletStateErrorKind? {
+    val text = message?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    val lower = text.lowercase()
+    return when {
+        "a wallet state of another wallet is left at" in lower ->
+            WalletStateErrorKind.LeftoverOtherWalletState
+        "read the chain for" in lower && "address(es), not" in lower ->
+            WalletStateErrorKind.LeftoverFewerAddressesState
+        "the wallet state" in lower &&
+            ("cannot be used" in lower ||
+                "does not open with this wallet's key" in lower ||
+                "not a sealed wallet state" in lower) ->
+            WalletStateErrorKind.UnreadableState
+        else -> null
+    }
+}
+
+/**
+ * Turns raw `.light` CLI errors into clear, actionable guidance without ever
+ * suggesting silent overwrite or deletion. Returns null for unrelated errors.
+ */
+internal fun formatWalletStateError(raw: String?, action: String = "open"): String? {
+    val text = raw?.trim().orEmpty()
+    val kind = classifyWalletStateError(text) ?: return null
+    val path = extractWalletStatePath(text)
+    val where = if (path != null) " ($path)" else ""
+    val lower = text.lowercase()
+    return when (kind) {
+        WalletStateErrorKind.LeftoverOtherWalletState ->
+            "A wallet state file (.light) from another wallet is already left here$where. " +
+                "ZSilent will not overwrite or delete it. Choose a different wallet name, " +
+                "or move that .light file away (or restore that other wallet's own file) before trying to $action again."
+        WalletStateErrorKind.LeftoverFewerAddressesState ->
+            "An existing wallet state file (.light) for this recovery phrase$where scanned fewer addresses than requested. " +
+                "ZSilent will not overwrite or delete it. Wait until no payment of this wallet is waiting to be mined, " +
+                "move that .light file away, and restore again so every address is read from the first block."
+        WalletStateErrorKind.UnreadableState -> {
+            val detail = when {
+                "does not open with this wallet's key" in lower ->
+                    "it does not open with this wallet's key (it may be damaged or belong to another wallet)"
+                "another network" in lower ->
+                    "it belongs to another network"
+                "newer version" in lower ->
+                    "a newer version of the wallet wrote it, or it is damaged"
+                "not a sealed wallet state" in lower || "cut short" in lower ->
+                    "it is truncated or not a valid sealed wallet state"
+                else -> "it could not be read or decrypted"
+            }
+            "The wallet state file (.light)$where cannot be used because $detail. " +
+                "It holds the notes of unmined payments, so ZSilent will not start over by itself. " +
+                "Restore a backup of that .light file, or—only once no payment of this wallet is waiting to be mined—move it away so the wallet reads the chain again."
+        }
+    }
+}
+
+private fun extractWalletStatePath(message: String): String? {
+    val patterns = listOf(
+        Regex("""the wallet state (.+?) cannot be used""", RegexOption.IGNORE_CASE),
+        Regex("""a wallet state of another wallet is left at (.+?):\s+move it away""", RegexOption.IGNORE_CASE),
+        Regex("""a wallet state of another wallet is left at (.+?):\s""", RegexOption.IGNORE_CASE),
+        Regex("""the wallet state left at (.+?) read the chain for""", RegexOption.IGNORE_CASE)
+    )
+    return patterns.firstNotNullOfOrNull { pattern ->
+        pattern.find(message)?.groupValues?.getOrNull(1)?.trim()?.takeIf(String::isNotEmpty)
+    }
+}
+
 /** Where `zoka quantic-pq-wallet --dir <red>` keeps the wallets of `network`. */
 internal fun walletsFolder(dataRoot: File, network: String): File =
     File(File(dataRoot, ZokaNetworkConfig.dataDir(network)), "wallets")
