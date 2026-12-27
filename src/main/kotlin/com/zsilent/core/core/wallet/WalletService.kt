@@ -3,6 +3,7 @@ package com.zsilent.core.core.wallet
 import com.zsilent.core.config.ZokaNetworkConfig
 import com.zsilent.core.models.FeeEstimate
 import com.zsilent.core.models.LocalWallet
+import com.zsilent.core.models.SendProgress
 import com.zsilent.core.models.SendResult
 import com.zsilent.core.models.WalletBalance
 import com.zsilent.core.models.WalletHistory
@@ -269,6 +270,10 @@ class WalletService(private val cli: ZokaCli) {
             priority = "fixed",
             fee = "${formatZka(reply.feeAtoms ?: MIN_FEE_ATOMS)} ZKA",
             maxSendableAtoms = reply.maxSendableAtoms,
+            transactions = reply.transactions.coerceAtLeast(1),
+            perTxLimitAtoms = reply.perTxLimitAtoms.takeIf { it > 0 } ?: reply.maxSendableAtoms,
+            maxSendableAllAtoms = reply.maxSendableAllAtoms,
+            note = reply.note,
             problem = reply.reason.takeIf { !reply.enough }
         )
     }
@@ -280,7 +285,8 @@ class WalletService(private val cli: ZokaCli) {
         fee: String,
         password: CharArray,
         memo: String = "",
-        network: String = ZokaNetworkConfig.Network
+        network: String = ZokaNetworkConfig.Network,
+        onProgress: ((SendProgress) -> Unit)? = null
     ): SendResult = withContext(Dispatchers.IO) {
         require(from.isNotBlank()) { "sender address is required" }
         require(to.isNotBlank()) { "recipient address is required" }
@@ -289,8 +295,18 @@ class WalletService(private val cli: ZokaCli) {
         val args = quanticArgs("send", network) + select(from) +
             listOf("--to", to.trim(), "--amount", amount.trim()) +
             (memo.takeIf { it.isNotBlank() }?.let { listOf("--memo", it) } ?: emptyList())
-        val reply: QwSend = runJson(args, password)
-        SendResult(hash = reply.txid, from = from, to = to, queuedDb = null)
+        val reply: QwSend = runJson(args, password, onStderrLine = if (onProgress != null) { line ->
+            parseSendProgress(line)?.let(onProgress)
+        } else null)
+        val allHashes = reply.txids.ifEmpty { listOf(reply.txid).filter { it.isNotBlank() } }
+        SendResult(
+            hash = allHashes.firstOrNull() ?: reply.txid,
+            transactionHashes = allHashes,
+            splitCount = reply.transactions.coerceAtLeast(allHashes.size).coerceAtLeast(1),
+            from = from,
+            to = to,
+            queuedDb = null
+        )
     }
 
     suspend fun createWallet(
@@ -517,32 +533,77 @@ class WalletService(private val cli: ZokaCli) {
     private inline fun <reified T> runJson(
         args: List<String>,
         password: CharArray?,
-        extraEnv: Map<String, String> = emptyMap()
+        extraEnv: Map<String, String> = emptyMap(),
+        noinline onStderrLine: ((String) -> Unit)? = null
     ): T {
-        val output = runCommand(args, password, extraEnv)
+        val output = runCommand(args, password, extraEnv, onStderrLine)
         // La respuesta es la última línea con JSON: el nodo no escribe nada más
         // en estos comandos, pero así un aviso suelto no rompe el desbloqueo.
         val line = output.lineSequence().map { it.trim() }.lastOrNull { it.startsWith("{") } ?: output.trim()
         return json.decodeFromString(line)
     }
 
-    private fun runCommand(args: List<String>, password: CharArray?, extraEnv: Map<String, String>): String {
+    private fun runCommand(
+        args: List<String>,
+        password: CharArray?,
+        extraEnv: Map<String, String>,
+        onStderrLine: ((String) -> Unit)? = null
+    ): String {
         val zoka = requireNotNull(cli.zoka) { "zoka binary not found" }
         val command = if (password != null) args + listOf("--password-env", PASSWORD_ENV) else args
         try {
             return cli.withZokaCommandLock {
-                cli.processBuilder(zoka, command)
-                    .redirectErrorStream(true)
+                val builder = cli.processBuilder(zoka, command)
+                    .redirectErrorStream(onStderrLine == null)
                     .apply {
                         if (password != null) environment()[PASSWORD_ENV] = String(password)
                         extraEnv.forEach { (key, value) -> environment()[key] = value }
                     }
-                    .start()
-                    .readTextAndWait()
+                val process = builder.start()
+                if (onStderrLine == null) {
+                    process.readTextAndWait()
+                } else {
+                    process.readStreamsAndWait(onStderrLine)
+                }
             }
         } finally {
             password?.fill('\u0000')
         }
+    }
+
+    private fun Process.readStreamsAndWait(onStderrLine: (String) -> Unit): String {
+        val stderrLines = StringBuilder()
+        val stderrThread = Thread {
+            errorStream.bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    if (!line.startsWith(PROGRESS_PREFIX)) {
+                        synchronized(stderrLines) {
+                            if (stderrLines.isNotEmpty()) stderrLines.append('\n')
+                            stderrLines.append(line)
+                        }
+                    }
+                    onStderrLine(line)
+                }
+            }
+        }.apply {
+            isDaemon = true
+            start()
+        }
+        val stdout = inputStream.bufferedReader().readText()
+        val exit = waitFor()
+        stderrThread.join(2_000)
+        if (exit != 0) {
+            val combined = buildString {
+                if (stdout.isNotBlank()) append(stdout.trim())
+                val errText = synchronized(stderrLines) { stderrLines.toString().trim() }
+                if (errText.isNotBlank()) {
+                    if (isNotEmpty()) append('\n')
+                    append(errText)
+                }
+            }
+            error(commandFailureMessage(combined, exit))
+        }
+        return stdout
     }
 
     private fun Process.readTextAndWait(): String {
@@ -566,6 +627,7 @@ class WalletService(private val cli: ZokaCli) {
 
     private companion object {
         private const val AUTHORITY_BACKUP_FIELD = "zsilent_checkpoint_authority_backup"
+        private const val PROGRESS_PREFIX = "ZOKA_PROGRESS "
         const val PASSWORD_ENV = "ZSILENT_WALLET_PASSWORD"
         const val NEW_PASSWORD_ENV = "ZSILENT_NEW_WALLET_PASSWORD"
         const val PHRASE_ENV = "ZSILENT_RECOVERY_PHRASE"
@@ -648,6 +710,10 @@ internal data class QwBalance(
     @SerialName("spendable_atoms") val spendableAtoms: Long = 0,
     @SerialName("immature_atoms") val immatureAtoms: Long = 0,
     @SerialName("max_sendable_atoms") val maxSendableAtoms: Long = 0,
+    @SerialName("max_sendable_all_atoms") val maxSendableAllAtoms: Long = 0,
+    @SerialName("max_sendable_all_txs") val maxSendableAllTxs: Int = 0,
+    @SerialName("max_sendable_all_fee_atoms") val maxSendableAllFeeAtoms: Long = 0,
+    @SerialName("spendable_notes") val spendableNotes: Int = 0,
     @SerialName("node_behind") val nodeBehind: Boolean = false,
     @SerialName("reserved_atoms") val reservedAtoms: Long = 0,
     @SerialName("pending_payment") val pendingPayment: Boolean = false
@@ -672,6 +738,10 @@ internal fun QwBalance.toWalletBalance(selection: String): WalletBalance {
         totalBalanceAtoms = total,
         totalBalance = formatZka(total),
         maxSendableAtoms = maxSendableAtoms,
+        maxSendableAllAtoms = maxSendableAllAtoms,
+        maxSendableAllTxs = maxSendableAllTxs,
+        maxSendableAllFeeAtoms = maxSendableAllFeeAtoms,
+        spendableNotes = spendableNotes,
         reservedBalanceAtoms = reservedAtoms,
         pendingPayment = pendingPayment || reservedAtoms > 0
     )
@@ -695,11 +765,35 @@ private data class QwFee(
     val enough: Boolean = false,
     @SerialName("fee_atoms") val feeAtoms: Long? = null,
     @SerialName("max_sendable_atoms") val maxSendableAtoms: Long = 0,
+    @SerialName("per_tx_limit_atoms") val perTxLimitAtoms: Long = 0,
+    @SerialName("max_sendable_all_atoms") val maxSendableAllAtoms: Long = 0,
+    val transactions: Int = 1,
+    val note: String? = null,
     val reason: String? = null
 )
 
 @Serializable
-private data class QwSend(val txid: String = "", @SerialName("fee_atoms") val feeAtoms: Long? = null)
+private data class QwSend(
+    val txid: String = "",
+    val txids: List<String> = emptyList(),
+    val transactions: Int = 1,
+    @SerialName("fee_atoms") val feeAtoms: Long? = null
+)
+
+@Serializable
+private data class QwProgress(val step: Int = 0, val total: Int = 0, val phase: String = "")
+
+private val progressJson = Json { ignoreUnknownKeys = true }
+
+internal fun parseSendProgress(line: String): SendProgress? {
+    val prefix = "ZOKA_PROGRESS "
+    if (!line.startsWith(prefix)) return null
+    val raw = runCatching {
+        progressJson.decodeFromString<QwProgress>(line.removePrefix(prefix).trim())
+    }.getOrNull() ?: return null
+    if (raw.total <= 0 || raw.step <= 0) return null
+    return SendProgress(step = raw.step, total = raw.total, phase = raw.phase)
+}
 
 @Serializable
 private data class QwCreated(

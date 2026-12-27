@@ -1,4 +1,4 @@
-﻿import org.gradle.api.GradleException
+import org.gradle.api.GradleException
 import org.gradle.api.tasks.Copy
 import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.zsilent"
-val releaseVersion = "5.6.0"
+val releaseVersion = "5.6.1"
 version = releaseVersion
 
 val hostOs = OperatingSystem.current()

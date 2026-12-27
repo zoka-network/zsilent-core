@@ -188,6 +188,9 @@ data class ZSilentUiState(
     val sendError: String? = null,
     val sendFeeEstimate: FeeEstimate? = null,
     val sendResult: SendResult? = null,
+    val sendProgressStep: Int = 0,
+    val sendProgressTotal: Int = 0,
+    val sendProgressPhase: String = "",
     val chainHeight: Long = 0,
     val networkHeight: Long = 0,
     val syncRemainingBlocks: Long = 0,
@@ -1984,7 +1987,10 @@ class ZSilentAppState(
             it.copy(
                 sendBusy = true,
                 sendError = null,
-                sendResult = null
+                sendResult = null,
+                sendProgressStep = 0,
+                sendProgressTotal = snapshot.sendFeeEstimate?.transactions ?: 0,
+                sendProgressPhase = "proving"
             )
         }
         scope.launch {
@@ -1995,7 +2001,16 @@ class ZSilentAppState(
                     amount = amount,
                     fee = selectedFee,
                     password = sendPassword,
-                    memo = memo
+                    memo = memo,
+                    onProgress = { progress ->
+                        update {
+                            it.copy(
+                                sendProgressStep = progress.step,
+                                sendProgressTotal = progress.total,
+                                sendProgressPhase = progress.phase
+                            )
+                        }
+                    }
                 )
             }.onSuccess { result ->
                 appendLog(RuntimeLog("send", "Private transfer queued: ${result.splitCount} tx(s), ${result.hash.ifBlank { "hash unavailable" }}"))
@@ -2004,6 +2019,9 @@ class ZSilentAppState(
                         sendBusy = false,
                         sendResult = result,
                         sendError = null,
+                        sendProgressStep = 0,
+                        sendProgressTotal = 0,
+                        sendProgressPhase = "",
                         // Keep wallet UNLOCKED — session password stays in memory.
                         // El saldo se vuelve a leer acá abajo, con el pago reservado.
                         walletBalance = null,
@@ -2020,6 +2038,9 @@ class ZSilentAppState(
                 update {
                     it.copy(
                         sendBusy = false,
+                        sendProgressStep = 0,
+                        sendProgressTotal = 0,
+                        sendProgressPhase = "",
                         sendError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "open")
                             ?: error.message
                             ?: "Private send failed"
@@ -2031,7 +2052,14 @@ class ZSilentAppState(
 
     fun clearSendResult() {
         update {
-            it.copy(sendFeeEstimate = null, sendResult = null, sendError = null)
+            it.copy(
+                sendFeeEstimate = null,
+                sendResult = null,
+                sendError = null,
+                sendProgressStep = 0,
+                sendProgressTotal = 0,
+                sendProgressPhase = ""
+            )
         }
     }
 

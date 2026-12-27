@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1276,20 +1277,46 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
 
             // ── SENDING (busy) ─────────────────────────────────────────────
             ui.sendBusy -> {
-                SendingPanel()
+                SendingPanel(ui.sendProgressStep, ui.sendProgressTotal, ui.sendProgressPhase)
             }
 
             // ── REVIEW ────────────────────────────────────────────────────
             reviewOpen -> {
                 val fee = ui.sendFeeEstimate
-                com.zsilent.core.ui.onboarding.NoirSection(title = "Review transfer", meta = "private · shielded") {
+                val txCount = fee?.transactions ?: 1
+                com.zsilent.core.ui.onboarding.NoirSection(title = "Review transfer", meta = if (txCount > 1) "$txCount automatic tx" else "private · shielded") {
                     com.zsilent.core.ui.onboarding.NoirKeyValue("From", selectedWallet?.name ?: "selected wallet")
                     // La estimación trae el monto sin moneda: la comisión, en cambio, sí la trae.
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Amount", "${fee?.amount ?: amount} ZKA", mono = true)
-                    com.zsilent.core.ui.onboarding.NoirKeyValue("Fee", fee?.fee ?: "estimated on sign", mono = true)
+                    if (txCount > 1) {
+                        com.zsilent.core.ui.onboarding.NoirKeyValue("Transactions", "$txCount automatic (up to 8 notes each)", mono = true)
+                    }
+                    com.zsilent.core.ui.onboarding.NoirKeyValue(if (txCount > 1) "Total fee" else "Fee", fee?.fee ?: "estimated on sign", mono = true)
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Recipient", "${address.take(16)}…${address.takeLast(8)}", mono = true)
                     if (memo.isNotBlank()) com.zsilent.core.ui.onboarding.NoirKeyValue("Memo", memo.take(60) + if (memo.length > 60) "…" else "")
                     com.zsilent.core.ui.onboarding.NoirKeyValue("Privacy", "zero-knowledge · post-quantum envelopes · keys never leave device")
+                }
+                if (txCount > 1) {
+                    val blocks = (txCount + 15) / 16
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp))
+                            .border(BorderStroke(1.dp, com.zsilent.core.ui.onboarding.PastelGreen.copy(alpha = 0.25f)), RoundedCornerShape(10.dp))
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.Info, null, tint = com.zsilent.core.ui.onboarding.PastelGreen, modifier = Modifier.size(16.dp))
+                        Text(
+                            if (txCount > 16) {
+                                "This payment splits automatically into $txCount transactions across ~$blocks blocks. Keep ZSilent open until every proof finishes; each accepted step is saved immediately."
+                            } else {
+                                "This payment splits automatically into $txCount transactions so your full amount goes through in one step."
+                            },
+                            color = com.zsilent.core.ui.onboarding.NoirTextMuted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
                 recipientShort?.let {
                     com.zsilent.core.ui.components.ZokaIdView(it, label = "Recipient's Zoka ID", size = 44.dp)
@@ -1395,17 +1422,27 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                             }
                         }
                     )
-                    // Amount with MAX button + currency icon. En Quantic MAX es el
-                    // saldo menos la comisión de gastar todas las notas.
-                    val maxSendableAtoms = ui.walletBalance
-                        ?.takeIf { fromWallet == ui.activeWalletAddress }
-                        ?.maxSendableAtoms
-                        ?.takeIf { it > 0 }
+                    // Amount with MAX button + currency icon. MAX now spans all
+                    // spendable notes by splitting automatically into txs of up to 8 notes.
+                    val activeBalance = ui.walletBalance?.takeIf { fromWallet == ui.activeWalletAddress }
+                    val maxSendableAllAtoms = activeBalance?.maxSendableAllAtoms?.takeIf { it > 0 }
+                    val maxSendableAllTxs = activeBalance?.maxSendableAllTxs ?: 0
+                    val spendableNotes = activeBalance?.spendableNotes ?: 0
+                    val maxSendableAtoms = maxSendableAllAtoms ?: activeBalance?.maxSendableAtoms?.takeIf { it > 0 }
                     val maxBalance = maxSendableAtoms?.let { com.zsilent.core.core.wallet.formatZka(it) }
                         ?: selectedWallet?.balance ?: "0"
                     OutlinedTextField(
                         value = amount, onValueChange = { amount = it.trim() },
                         label = { Text("Amount ZKA") },
+                        supportingText = if (maxSendableAllTxs > 1 && maxSendableAllAtoms != null) {
+                            {
+                                Text(
+                                    "Full balance (${com.zsilent.core.core.wallet.formatZka(maxSendableAllAtoms)} ZKA) splits automatically across $maxSendableAllTxs transactions" +
+                                        if (spendableNotes > 0) " · $spendableNotes notes" else "",
+                                    fontSize = 11.sp
+                                )
+                            }
+                        } else null,
                         isError = amount.isNotBlank() && !amountLooksValid,
                         colors = zFieldColors(), shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth(),
@@ -1435,11 +1472,34 @@ fun SendScreen(ui: ZSilentUiState, appState: ZSilentAppState, embedded: Boolean 
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 3
                     )
-                    ui.sendFeeEstimate?.let { fee ->
-                        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp)).padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Fee (0.0001 ZKA per action)", color = com.zsilent.core.ui.onboarding.NoirTextMuted, fontSize = 12.sp)
-                            Text(fee.fee, color = com.zsilent.core.ui.onboarding.NoirText, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    androidx.compose.animation.AnimatedVisibility(visible = ui.sendFeeEstimate != null) {
+                        ui.sendFeeEstimate?.let { fee ->
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        if (fee.transactions > 1) "Total fee (${fee.transactions} automatic tx)" else "Fee (0.0001 ZKA per action)",
+                                        color = com.zsilent.core.ui.onboarding.NoirTextMuted,
+                                        fontSize = 12.sp
+                                    )
+                                    Text(fee.fee, color = com.zsilent.core.ui.onboarding.NoirText, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                if (fee.transactions > 1) {
+                                    Text(
+                                        "Handled automatically: each transaction spends up to 8 notes.",
+                                        color = com.zsilent.core.ui.onboarding.PastelGreen,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
                         }
                     }
                     ui.sendError?.let { ErrorText(it) }
@@ -1565,21 +1625,75 @@ private fun SendSuccessPanel(
 }
 
 @Composable
-private fun SendingPanel() {
+private fun SendingPanel(step: Int = 0, total: Int = 0, phase: String = "") {
+    val multi = total > 1
+    val rawProgress = if (multi && step > 0) {
+        val frac = when (phase) {
+            "accepted" -> 1f
+            "submitting" -> 0.8f
+            else -> 0.35f
+        }
+        ((step - 1 + frac) / total.toFloat()).coerceIn(0.03f, 1f)
+    } else 0f
+    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+        label = "multiSendProgress"
+    )
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        androidx.compose.material3.CircularProgressIndicator(
-            modifier = Modifier.size(64.dp),
-            color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 3.dp
-        )
-        Text("Signing transaction…", style = MaterialTheme.typography.titleMedium, color = com.zsilent.core.ui.onboarding.NoirText)
-        Text("Building zero-knowledge proof on device. This may take 20-30 seconds.",
-            color = com.zsilent.core.ui.onboarding.NoirTextMuted, fontSize = 12.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (multi) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp)) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    progress = { animatedProgress },
+                    modifier = Modifier.size(84.dp),
+                    color = com.zsilent.core.ui.onboarding.PastelGreen,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    strokeWidth = 4.dp
+                )
+                Text(
+                    "${(animatedProgress * 100).toInt()}%",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = com.zsilent.core.ui.onboarding.NoirText
+                )
+            }
+            Text(
+                if (step > 0) "Sending transaction $step of $total…" else "Preparing $total transactions…",
+                style = MaterialTheme.typography.titleMedium,
+                color = com.zsilent.core.ui.onboarding.NoirText
+            )
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier.fillMaxWidth(0.75f).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                color = com.zsilent.core.ui.onboarding.PastelGreen,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            Text(
+                when (phase) {
+                    "submitting" -> "Broadcasting proved transaction to your node…"
+                    "accepted" -> "Accepted by your node. Saving step before continuing…"
+                    else -> "Building zero-knowledge proof on device. Each accepted step is saved immediately."
+                },
+                color = com.zsilent.core.ui.onboarding.NoirTextMuted,
+                fontSize = 12.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        } else {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.size(64.dp),
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 3.dp
+            )
+            Text("Signing transaction…", style = MaterialTheme.typography.titleMedium, color = com.zsilent.core.ui.onboarding.NoirText)
+            Text("Building zero-knowledge proof on device. This may take 20-30 seconds.",
+                color = com.zsilent.core.ui.onboarding.NoirTextMuted, fontSize = 12.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
 

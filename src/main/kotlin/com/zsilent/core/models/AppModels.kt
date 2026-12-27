@@ -363,9 +363,18 @@ data class WalletBalance(
     val totalBalance: String = "0",
     @SerialName("view_only")
     val viewOnly: Boolean = false,
-    /** Zoka Quantic: lo más que sale en un envío ahora (saldo menos comisión). */
+    /** Zoka Quantic: lo más que sale en un envío ahora (8 notas menos comisión). */
     @SerialName("max_sendable_atoms")
     val maxSendableAtoms: Long = 0,
+    /** Zoka Quantic: lo más que sale repartiendo en varias tx automáticas de hasta 8 notas. */
+    @SerialName("max_sendable_all_atoms")
+    val maxSendableAllAtoms: Long = 0,
+    @SerialName("max_sendable_all_txs")
+    val maxSendableAllTxs: Int = 0,
+    @SerialName("max_sendable_all_fee_atoms")
+    val maxSendableAllFeeAtoms: Long = 0,
+    @SerialName("spendable_notes")
+    val spendableNotes: Int = 0,
     /**
      * Zoka Quantic: las notas que reserva un envío que todavía no se minó.
      * Siguen siendo de la wallet (vuelven a "spendable" si el envío vence)
@@ -410,10 +419,21 @@ data class FeeEstimate(
     val amount: String,
     val priority: String,
     val fee: String,
-    /** Zoka Quantic: lo más que se puede enviar ahora, en átomos. */
+    /** Zoka Quantic: lo más que se puede enviar ahora, en átomos (1 tx). */
     val maxSendableAtoms: Long = 0,
+    /** Cuántas transacciones automáticas usará el envío (1 cuando entra en 8 notas). */
+    val transactions: Int = 1,
+    val perTxLimitAtoms: Long = 0,
+    val maxSendableAllAtoms: Long = 0,
+    val note: String? = null,
     /** Por qué no alcanza, si no alcanza. */
     val problem: String? = null
+)
+
+data class SendProgress(
+    val step: Int,
+    val total: Int,
+    val phase: String
 )
 
 data class SendResult(
