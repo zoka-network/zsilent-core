@@ -66,5 +66,30 @@ class QuanticBalanceMappingTest {
 
         assertEquals(5_000_000L, balance.totalBalanceAtoms)
         assertFalse(balance.pendingPayment)
+        assertEquals(0L, balance.maxSendableAllAtoms)
+        assertEquals(0, balance.maxSendableAllTxs)
+    }
+
+    @Test
+    fun multi_tx_fields_and_progress_lines_decode_cleanly() {
+        val reply = json.decodeFromString<QwBalance>(
+            """
+            {"name":"minero","spendable_atoms":15931723183,"immature_atoms":0,"reserved_atoms":0,
+             "max_sendable_atoms":96000600,"max_sendable_all_atoms":15931590183,
+             "max_sendable_all_txs":167,"max_sendable_all_fee_atoms":133000,"spendable_notes":1329}
+            """.trimIndent()
+        )
+        val balance = reply.toWalletBalance("minero")
+        assertEquals(15_931_590_183L, balance.maxSendableAllAtoms)
+        assertEquals(167, balance.maxSendableAllTxs)
+        assertEquals(133_000L, balance.maxSendableAllFeeAtoms)
+        assertEquals(1329, balance.spendableNotes)
+
+        val p = parseSendProgress("""ZOKA_PROGRESS {"step":3,"total":167,"phase":"proving"}""")
+        assertEquals(3, p?.step)
+        assertEquals(167, p?.total)
+        assertEquals("proving", p?.phase)
+        assertEquals(null, parseSendProgress("normal output line"))
+        assertEquals(null, parseSendProgress("""ZOKA_PROGRESS {"step":0,"total":0,"phase":"proving"}"""))
     }
 }
