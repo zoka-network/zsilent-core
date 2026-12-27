@@ -1426,8 +1426,8 @@ class ZSilentAppState(
         startNode(autoMine = snapshot.onboardingMiningEnabled)
     }
 
-    fun lockApp(message: String = "Wallet locked.") {
-        lockAppInternal(message)
+    fun lockApp(message: String = "Wallet locked.", stopServices: Boolean = true) {
+        lockAppInternal(message, stopServices = stopServices)
     }
 
     fun selectWallet(name: String) {
@@ -3139,64 +3139,35 @@ class ZSilentAppState(
 
     private fun enforceAutoLock() {
         val snapshot = _uiState.value
-        if (!snapshot.onboardingComplete || snapshot.appLocked) return
-        if (runtimeKeepsSessionOpen(snapshot)) {
-            update { it.copy(lastActivityMillis = System.currentTimeMillis()) }
-            return
-        }
-        val timeoutMillis = snapshot.onboardingAutoLockMinutes.coerceAtLeast(1) * 60_000L
-        val idleMillis = System.currentTimeMillis() - snapshot.lastActivityMillis
-        if (idleMillis >= timeoutMillis) {
-            lockAppInternal("Locked after ${snapshot.onboardingAutoLockMinutes} minute(s) of inactivity.")
-        }
-    }
-
-    private fun runtimeKeepsSessionOpen(snapshot: ZSilentUiState): Boolean {
-        return snapshot.nodeStatus == ServiceStatus.Starting ||
-            snapshot.nodeStatus == ServiceStatus.Online ||
-            snapshot.nodeStatus == ServiceStatus.Stopping ||
-            snapshot.mining.running ||
-            snapshot.miningStatus == ServiceStatus.Starting ||
-            snapshot.miningStatus == ServiceStatus.Online ||
-            snapshot.miningStatus == ServiceStatus.Stopping
-    }
-
-    private fun lockAppInternal(message: String) {
-        clearSessionPassword()
-        // Kill all processes when closing wallet session
-        miningController.close()
-        nodeController.close()
-        torSupervisor.stop()
-        ZokaProcessKiller.terminateManagedZokaProcesses(cli)
-        update {
-            it.copy(
-                appLocked = true,
-                loginBusy = false,
-                loginError = null,
-                lockMessage = message,
-                walletLocked = true,
-                walletBalance = null,
-                walletHistory = WalletHistory(wallet = it.activeWalletName),
-                miningStatus = ServiceStatus.Offline,
-                localMiningEnabled = false,
-                miningDiagnostic = null,
-                miningBlockReason = null,
-                mining = it.mining.copy(running = false, hashrateHps = 0),
-                sendFeeEstimate = null,
-                sendResult = null,
-                sendError = null,
-                walletCreationResult = null,
-                walletBackupResult = null,
-                walletImportResult = null,
-                secretRevealBusy = false,
-                secretRevealError = null,
-                revealedSecretWallet = "",
-                revealedRecoveryPhrase = null,
-                revealedViewKey = null,
-                pinChangeBusy = false,
-                pinChangeError = null,
-                pinChangeResult = null
+        if (!autoLockShouldLock(
+                onboardingComplete = snapshot.onboardingComplete,
+                appLocked = snapshot.appLocked,
+                autoLockMinutes = snapshot.onboardingAutoLockMinutes,
+                lastActivityMillis = snapshot.lastActivityMillis,
+                nowMillis = System.currentTimeMillis()
             )
+        ) return
+        val keepServices = servicesRunning(snapshot)
+        lockAppInternal(
+            message = autoLockMessage(snapshot.onboardingAutoLockMinutes, keepServices),
+            stopServices = false
+        )
+    }
+
+    private fun lockAppInternal(message: String, stopServices: Boolean = true) {
+        clearSessionPassword()
+        if (stopServices) {
+            // Stop all managed processes only on manual lock/close.
+            syncOnlyNodeRunning = false
+            preLoginStratumPayout = null
+            integratedMiningRequested = false
+            miningController.close()
+            nodeController.close()
+            torSupervisor.stop()
+            ZokaProcessKiller.terminateManagedZokaProcesses(cli)
+        }
+        update {
+            lockedUiState(it, message, stopServices)
         }
     }
 
@@ -3365,6 +3336,9 @@ class ZSilentAppState(
                     // the current wallet's balance with a previous wallet's
                     // data (e.g. "Clear all data" -> create new wallet while
                     // an old periodic refresh was still in flight).
+                    if (it.appLocked || !it.sessionUnlocked) {
+                        return@update it
+                    }
                     if (walletAddress.isNotBlank() &&
                         it.activeWalletAddress.isNotBlank() &&
                         it.activeWalletAddress != walletAddress
@@ -3496,7 +3470,7 @@ class ZSilentAppState(
                 password.fill('\u0000')
             }
             update {
-                if (it.activeWalletAddress != wallet) return@update it
+                if (it.appLocked || !it.sessionUnlocked || it.activeWalletAddress != wallet) return@update it
                 result.fold(
                     onSuccess = { list -> it.copy(receiveAddresses = list, receiveAddressesWallet = wallet, receiveAddressError = null) },
                     onFailure = { error -> it.copy(receiveAddressError = safeLogMessage(error)) }
@@ -3539,7 +3513,9 @@ class ZSilentAppState(
                 )
             }
             update {
-                if (it.activeWalletAddress != wallet) return@update it.copy(receiveAddressBusy = false)
+                if (it.appLocked || !it.sessionUnlocked || it.activeWalletAddress != wallet) {
+                    return@update it.copy(receiveAddressBusy = false)
+                }
                 it.copy(
                     receiveAddressBusy = false,
                     receiveAddressError = result.exceptionOrNull()?.let(::safeLogMessage),
@@ -3937,6 +3913,104 @@ private fun OnboardingStep.previous(): OnboardingStep = when (this) {
  */
 internal fun restoredTorMode(saved: Boolean, blockedReason: String?): Boolean =
     saved && blockedReason == null
+
+/**
+ * Inactivity auto-lock always triggers after its timeout, even while the node,
+ * mining, or Tor are running; it locks the wallet session without stopping them.
+ */
+internal fun autoLockShouldLock(
+    onboardingComplete: Boolean,
+    appLocked: Boolean,
+    autoLockMinutes: Int,
+    lastActivityMillis: Long,
+    nowMillis: Long
+): Boolean {
+    if (!onboardingComplete || appLocked || autoLockMinutes <= 0) return false
+    val timeoutMillis = autoLockMinutes * 60_000L
+    return (nowMillis - lastActivityMillis) >= timeoutMillis
+}
+
+internal fun servicesRunning(snapshot: ZSilentUiState): Boolean {
+    return snapshot.nodeStatus == ServiceStatus.Starting ||
+        snapshot.nodeStatus == ServiceStatus.Online ||
+        snapshot.nodeStatus == ServiceStatus.Stopping ||
+        snapshot.mining.running ||
+        snapshot.miningStatus == ServiceStatus.Starting ||
+        snapshot.miningStatus == ServiceStatus.Online ||
+        snapshot.miningStatus == ServiceStatus.Stopping ||
+        snapshot.torStatus == ServiceStatus.Starting ||
+        snapshot.torStatus == ServiceStatus.Online ||
+        snapshot.torStatus == ServiceStatus.Stopping
+}
+
+internal fun autoLockMessage(autoLockMinutes: Int, keepServicesRunning: Boolean): String {
+    val base = "Locked after $autoLockMinutes minute(s) of inactivity."
+    return if (keepServicesRunning) {
+        "$base Running services (node, mining, Tor) were kept active."
+    } else {
+        base
+    }
+}
+
+internal fun lockedUiState(
+    current: ZSilentUiState,
+    message: String,
+    stopServices: Boolean
+): ZSilentUiState {
+    val cleared = current.copy(
+        appLocked = true,
+        sessionUnlocked = false,
+        loginBusy = false,
+        loginError = null,
+        lockMessage = message,
+        walletLocked = true,
+        wallets = current.wallets.map { wallet ->
+            wallet.copy(
+                balanceAtoms = 0L,
+                balance = "0",
+                lockedBalanceAtoms = 0L,
+                lockedBalance = "0",
+                totalBalanceAtoms = 0L,
+                totalBalance = "0",
+                txCount = 0,
+                unlocked = false
+            )
+        },
+        walletBalance = null,
+        walletHistory = WalletHistory(wallet = current.activeWalletName),
+        walletError = null,
+        receiveAddresses = emptyList(),
+        receiveAddressesWallet = "",
+        receiveAddressBusy = false,
+        receiveAddressError = null,
+        receiveAddressHistoryNote = null,
+        sendFeeEstimate = null,
+        sendResult = null,
+        sendError = null,
+        walletCreationResult = null,
+        walletCreationError = null,
+        walletBackupResult = null,
+        walletBackupError = null,
+        walletImportResult = null,
+        walletImportError = null,
+        secretRevealBusy = false,
+        secretRevealError = null,
+        revealedSecretWallet = "",
+        revealedRecoveryPhrase = null,
+        revealedViewKey = null,
+        pinChangeBusy = false,
+        pinChangeError = null,
+        pinChangeResult = null
+    )
+    if (!stopServices) return cleared
+    return cleared.copy(
+        miningStatus = ServiceStatus.Offline,
+        localMiningEnabled = false,
+        miningDiagnostic = null,
+        miningBlockReason = null,
+        mining = current.mining.copy(running = false, hashrateHps = 0)
+    )
+}
 
 /**
  * Normaliza lo que alguien pegó en Peers Tor a un multiaddr válido.
