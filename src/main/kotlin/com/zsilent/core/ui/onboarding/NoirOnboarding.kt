@@ -1047,6 +1047,37 @@ private fun RestoreSeedGrid(ui: ZSilentUiState, appState: ZSilentAppState) {
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Addresses used", color = NoirText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (1..com.zsilent.core.core.wallet.MAX_RECEIVE_ADDRESSES).forEach { count ->
+                    val selected = ui.onboardingRestoreAddresses == count
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(
+                        modifier = Modifier
+                            .background(if (selected) NoirAccent.copy(alpha = 0.16f) else NoirSurfaceElev, shape)
+                            .border(BorderStroke(1.dp, if (selected) NoirAccent else NoirOutlineStrong), shape)
+                            .clickable { appState.setOnboardingRestoreAddresses(count) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            count.toString(),
+                            color = if (selected) NoirAccent else NoirText,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+            Text(
+                "Default is 1. If an earlier copy of this wallet created extra receive addresses, choose how many so ZSilent scans them all from the first block.",
+                color = NoirTextMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
+        }
     }
 }
 

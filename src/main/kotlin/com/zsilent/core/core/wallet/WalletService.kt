@@ -86,6 +86,15 @@ data class WalletSecretsResult(
 /** Palabras de la frase de Zoka Quantic: 256 bits, 128 frente a Grover. */
 const val QUANTIC_SEED_WORDS = 24
 
+/** Maximum receive addresses derived from one recovery phrase (0..7). */
+const val MAX_RECEIVE_ADDRESSES = 8
+
+data class NewReceiveAddressResult(
+    val address: ReceiveAddress,
+    val published: Boolean,
+    val historyNote: String? = null
+)
+
 /**
  * Las wallets de Zoka Quantic v2, por `zoka quantic-pq-wallet`, que tiene las
  * acciones y las respuestas de la `quantic-wallet` de la v1. Las firmas son las
@@ -154,15 +163,21 @@ class WalletService(private val cli: ZokaCli) {
     /**
      * Una dirección más, hasta ocho. El nodo la publica enseguida para que la
      * corta sirva; si está apagado, queda para [publishAddressAt].
+     * Si la wallet ya había leído la cadena, la CLI devuelve `history_note`
+     * explicando que solo se lee desde ahora.
      */
     suspend fun newReceiveAddress(
         wallet: String,
         password: CharArray,
         network: String = ZokaNetworkConfig.Network
-    ): Pair<ReceiveAddress, Boolean> = withContext(Dispatchers.IO) {
+    ): NewReceiveAddressResult = withContext(Dispatchers.IO) {
         require(wallet.isNotBlank()) { "wallet is required" }
         val reply: QwNewAddress = runJson(quanticArgs("new-address", network) + select(wallet), password)
-        ReceiveAddress(reply.index, reply.shortAddress, reply.address) to reply.published
+        NewReceiveAddressResult(
+            address = ReceiveAddress(reply.index, reply.shortAddress, reply.address),
+            published = reply.published,
+            historyNote = reply.historyNote?.trim()?.takeIf { it.isNotBlank() }
+        )
     }
 
     /** Vuelve a publicar la dirección número `index` (0 es la principal). */
@@ -304,13 +319,17 @@ class WalletService(private val cli: ZokaCli) {
         name: String,
         seed: CharArray,
         password: CharArray,
-        network: String = ZokaNetworkConfig.Network
+        network: String = ZokaNetworkConfig.Network,
+        addresses: Int = 1
     ): WalletCreationResult = withContext(Dispatchers.IO) {
         try {
             require(name.isNotBlank()) { "wallet name is required" }
             require(seed.isNotEmpty()) { "seed is required" }
+            require(addresses in 1..MAX_RECEIVE_ADDRESSES) {
+                "addresses used must be between 1 and $MAX_RECEIVE_ADDRESSES"
+            }
             val reply: QwCreated = runJson(
-                quanticArgs("restore", network) + listOf("--name", name, "--phrase-env", PHRASE_ENV),
+                quanticArgs("restore", network) + restoreOptionArgs(name, PHRASE_ENV, addresses),
                 password,
                 extraEnv = mapOf(PHRASE_ENV to String(seed))
             )
@@ -608,13 +627,34 @@ private data class QwAddressEntry(
 private data class QwAddresses(val name: String = "", val addresses: List<QwAddressEntry> = emptyList())
 
 @Serializable
-private data class QwNewAddress(
+internal data class QwNewAddress(
     val name: String = "",
     val index: Int = 0,
     val address: String = "",
     @SerialName("short_address") val shortAddress: String = "",
-    val published: Boolean = false
+    val published: Boolean = false,
+    @SerialName("history_note") val historyNote: String? = null
 )
+
+/**
+ * Builds the `restore` CLI option flags. Omits `--addresses` for the default 1
+ * so restores with a single address stay compatible with older node binaries.
+ */
+internal fun restoreOptionArgs(name: String, phraseEnv: String, addresses: Int): List<String> {
+    require(addresses in 1..MAX_RECEIVE_ADDRESSES) {
+        "addresses used must be between 1 and $MAX_RECEIVE_ADDRESSES"
+    }
+    return buildList {
+        add("--name")
+        add(name)
+        add("--phrase-env")
+        add(phraseEnv)
+        if (addresses > 1) {
+            add("--addresses")
+            add(addresses.toString())
+        }
+    }
+}
 
 @Serializable
 private data class QwList(val network: String = "", val details: List<QwListEntry> = emptyList())

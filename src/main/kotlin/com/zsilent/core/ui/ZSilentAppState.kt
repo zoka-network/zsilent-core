@@ -71,6 +71,7 @@ data class ZSilentUiState(
     val seedWordCount: SeedWordCount = SeedWordCount.TwentyFour,
     val onboardingWalletName: String = "zsilent",
     val onboardingSeedPhrase: String = "",
+    val onboardingRestoreAddresses: Int = 1,
     val onboardingPassword: String = "",
     val onboardingPasswordConfirm: String = "",
     val onboardingNodeEnabled: Boolean = true,
@@ -162,6 +163,7 @@ data class ZSilentUiState(
     val receiveAddressesWallet: String = "",
     val receiveAddressBusy: Boolean = false,
     val receiveAddressError: String? = null,
+    val receiveAddressHistoryNote: String? = null,
     val walletBalance: WalletBalance? = null,
     val walletHistory: WalletHistory = WalletHistory(),
     val walletBusy: Boolean = false,
@@ -564,12 +566,18 @@ class ZSilentAppState(
         update {
             it.copy(
                 walletSetupMode = mode,
+                onboardingRestoreAddresses = if (mode == WalletSetupMode.ImportSeed) it.onboardingRestoreAddresses else 1,
                 onboardingRecoveryPhrase = null,
                 onboardingRecoveryConfirmed = false,
                 onboardingSeedCheckFirst = "",
                 onboardingSeedCheckSecond = ""
             )
         }
+    }
+
+    fun setOnboardingRestoreAddresses(count: Int) {
+        val clamped = count.coerceIn(1, com.zsilent.core.core.wallet.MAX_RECEIVE_ADDRESSES)
+        update { it.copy(onboardingRestoreAddresses = clamped) }
     }
 
     fun setSeedWordCount(count: SeedWordCount) {
@@ -763,6 +771,7 @@ class ZSilentAppState(
                 onboardingPassword = "",
                 onboardingPasswordConfirm = "",
                 onboardingSeedPhrase = "",
+                onboardingRestoreAddresses = 1,
                 onboardingRecoveryPhrase = null,
                 onboardingSeedCheckFirst = "",
                 onboardingSeedCheckSecond = "",
@@ -1466,6 +1475,10 @@ class ZSilentAppState(
                 walletLocked = true,
                 walletBalance = null,
                 walletHistory = WalletHistory(wallet = nextName),
+                receiveAddresses = emptyList(),
+                receiveAddressesWallet = "",
+                receiveAddressError = null,
+                receiveAddressHistoryNote = null,
                 walletError = null,
                 secretRevealBusy = false,
                 secretRevealError = null,
@@ -3510,20 +3523,27 @@ class ZSilentAppState(
             update { it.copy(receiveAddressError = "Unlock the wallet to add an address.") }
             return
         }
-        update { it.copy(receiveAddressBusy = true, receiveAddressError = null) }
+        update { it.copy(receiveAddressBusy = true, receiveAddressError = null, receiveAddressHistoryNote = null) }
         scope.launch {
             val result = try {
                 runCatching { walletService.newReceiveAddress(wallet, password) }
             } finally {
                 password.fill('\u0000')
             }
-            result.onSuccess { (address, published) ->
-                appendLog(RuntimeLog("wallet", "New receive address ${address.index}${if (published) ", published" else ""}"))
+            result.onSuccess { created ->
+                appendLog(
+                    RuntimeLog(
+                        "wallet",
+                        "New receive address ${created.address.index}${if (created.published) ", published" else ""}"
+                    )
+                )
             }
             update {
+                if (it.activeWalletAddress != wallet) return@update it.copy(receiveAddressBusy = false)
                 it.copy(
                     receiveAddressBusy = false,
-                    receiveAddressError = result.exceptionOrNull()?.let(::safeLogMessage)
+                    receiveAddressError = result.exceptionOrNull()?.let(::safeLogMessage),
+                    receiveAddressHistoryNote = result.getOrNull()?.historyNote
                 )
             }
             refreshReceiveAddresses()
@@ -3777,7 +3797,8 @@ class ZSilentAppState(
                     walletService.importFromSeed(
                         name = candidate,
                         seed = recoveryPhrase.toCharArray(),
-                        password = snapshot.onboardingPassword.toCharArray()
+                        password = snapshot.onboardingPassword.toCharArray(),
+                        addresses = if (isRestore) snapshot.onboardingRestoreAddresses else 1
                     )
                 }
                 if (attempt.isSuccess) {
