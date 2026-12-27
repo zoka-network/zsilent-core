@@ -2651,9 +2651,7 @@ fun PrivacyScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
     val tor = ui.torEnabled
     // En Modo Tor el nodo no usa UDP ni relays: solo el circuito de Tor.
     val relay = peers?.relay == true && !tor
-    val runtimeKeepsSessionOpen = ui.nodeStatus == ServiceStatus.Starting ||
-        ui.nodeStatus == ServiceStatus.Online ||
-        ui.nodeStatus == ServiceStatus.Stopping
+    val runningServices = com.zsilent.core.ui.servicesRunning(ui)
 
     // La red va por iroh (QUIC): cada conexión negocia el intercambio
     // postcuántico híbrido y cada servidor prueba la identidad ML-DSA que fija
@@ -2756,7 +2754,7 @@ fun PrivacyScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
                 if (ui.onboardingAutoLockMinutes > 0) "${ui.onboardingAutoLockMinutes} min" else "Off",
                 when {
                     ui.onboardingAutoLockMinutes <= 0 -> "manual lock only"
-                    runtimeKeepsSessionOpen -> "paused while services run"
+                    runningServices -> "locks screen · keeps services"
                     else -> "inactivity timeout"
                 },
                 Modifier.weight(1f)
@@ -2817,7 +2815,7 @@ fun PrivacyScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
                         Icon(Icons.Outlined.Lock, null, modifier = Modifier.size(14.dp))
                         ZButtonText("Lock wallet & stop services")
                     }
-                    HintText("Locking clears the wallet session and stops the node.")
+                    HintText("Manually locking clears the wallet session and stops the node, mining, and Tor. Automatic inactivity lock clears the session and keeps running services active.")
                 }
 
                 Panel(
@@ -2859,7 +2857,7 @@ fun PrivacyScreen(ui: ZSilentUiState, appState: ZSilentAppState) {
                 ui.onboardingAutoLockMinutes > 0,
                 when {
                     ui.onboardingAutoLockMinutes <= 0 -> "disabled"
-                    runtimeKeepsSessionOpen -> "${ui.onboardingAutoLockMinutes} min · paused"
+                    runningServices -> "${ui.onboardingAutoLockMinutes} min · keeps services"
                     else -> "${ui.onboardingAutoLockMinutes} min"
                 }
             )
