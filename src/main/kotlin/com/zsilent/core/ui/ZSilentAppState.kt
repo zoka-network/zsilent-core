@@ -1644,7 +1644,9 @@ class ZSilentAppState(
                 update {
                     it.copy(
                         walletCreationBusy = false,
-                        walletCreationError = error.message ?: "Wallet creation failed"
+                        walletCreationError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "create")
+                            ?: error.message
+                            ?: "Wallet creation failed"
                     )
                 }
             }
@@ -1795,7 +1797,9 @@ class ZSilentAppState(
                 update {
                     it.copy(
                         walletImportBusy = false,
-                        walletImportError = error.message ?: "Backup restore failed"
+                        walletImportError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "import")
+                            ?: error.message
+                            ?: "Backup restore failed"
                     )
                 }
             }
@@ -1949,7 +1953,9 @@ class ZSilentAppState(
                 update {
                     it.copy(
                         sendBusy = false,
-                        sendError = error.message ?: "Fee estimate failed"
+                        sendError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "open")
+                            ?: error.message
+                            ?: "Fee estimate failed"
                     )
                 }
             }
@@ -2019,7 +2025,9 @@ class ZSilentAppState(
                 update {
                     it.copy(
                         sendBusy = false,
-                        sendError = error.message ?: "Private send failed"
+                        sendError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "open")
+                            ?: error.message
+                            ?: "Private send failed"
                     )
                 }
             }
@@ -3375,9 +3383,12 @@ class ZSilentAppState(
                 balancePassword.fill('\u0000')
                 historyPassword.fill('\u0000')
                 appendLog(RuntimeLog("wallet", "Wallet opened; balance/history refresh skipped: ${safeLogMessage(error)}"))
+                val stateError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "open")
                 update {
+                    if (it.appLocked || !it.sessionUnlocked) return@update it
                     it.copy(
-                        walletError = "Wallet unlocked. Balance and history will refresh when chain data is available."
+                        walletError = stateError
+                            ?: "Wallet unlocked. Balance and history will refresh when chain data is available."
                     )
                 }
             }
@@ -3473,7 +3484,12 @@ class ZSilentAppState(
                 if (it.appLocked || !it.sessionUnlocked || it.activeWalletAddress != wallet) return@update it
                 result.fold(
                     onSuccess = { list -> it.copy(receiveAddresses = list, receiveAddressesWallet = wallet, receiveAddressError = null) },
-                    onFailure = { error -> it.copy(receiveAddressError = safeLogMessage(error)) }
+                    onFailure = { error ->
+                        it.copy(
+                            receiveAddressError = com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "open")
+                                ?: safeLogMessage(error)
+                        )
+                    }
                 )
             }
         }
@@ -3518,7 +3534,10 @@ class ZSilentAppState(
                 }
                 it.copy(
                     receiveAddressBusy = false,
-                    receiveAddressError = result.exceptionOrNull()?.let(::safeLogMessage),
+                    receiveAddressError = result.exceptionOrNull()?.let { error ->
+                        com.zsilent.core.core.wallet.formatWalletStateError(error.message, action = "open")
+                            ?: safeLogMessage(error)
+                    },
                     receiveAddressHistoryNote = result.getOrNull()?.historyNote
                 )
             }
@@ -3821,6 +3840,8 @@ class ZSilentAppState(
     /// understand what to do next during onboarding.
     private fun humanizeOnboardingError(raw: String, isRestore: Boolean): String {
         val trimmed = raw.trim()
+        com.zsilent.core.core.wallet.formatWalletStateError(trimmed, action = if (isRestore) "restore" else "create")
+            ?.let { return it }
         return when {
             trimmed.contains("already exists", ignoreCase = true) -> {
                 if (isRestore) {
