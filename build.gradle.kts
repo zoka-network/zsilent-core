@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.zsilent"
-val releaseVersion = "5.6.1"
+val releaseVersion = "5.6.2"
 version = releaseVersion
 
 val hostOs = OperatingSystem.current()
