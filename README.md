@@ -71,3 +71,7 @@ starts, never on the command line:
 
 The Zoka CLI also supports `--password-stdin` for terminal and automation
 flows. Zoka Quantic wallets always have 24 words (256 bits).
+
+## License
+
+[MIT](LICENSE). The bundled fonts keep their own licenses.
