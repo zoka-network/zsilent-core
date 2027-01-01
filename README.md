@@ -10,6 +10,12 @@ Download the MSI from [Releases](https://github.com/zoka-network/zsilent-core/re
 and check it against `SHA256SUMS.txt` and its signature, `SHA256SUMS.txt.sig`
 ([how](https://github.com/zoka-network/zokanetwork/blob/main/docs/release-verification.md)).
 
+![The wallet screen of ZSilent](docs/images/wallet.png)
+
+![The dashboard of ZSilent: node, peers, mining and balance](docs/images/dashboard.png)
+
+*ZSilent with sample data.*
+
 ## Stack
 
 - Kotlin/JVM 17+
