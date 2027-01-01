@@ -1,7 +1,7 @@
 # ZSilent 5.3.1: el nodo 5.3.1 y «Clear all data»
 
 Preparada el 14/12/2026 en `release-5.3.1`, sobre `main` (la 5.3.0
-publicada, `fef185e`). Lleva el nodo y `zokahd` 5.3.1 y conserva Tor
+publicada, `b2a0e78`). Lleva el nodo y `zokahd` 5.3.1 y conserva Tor
 0.4.9.14. No cambia billeteras, datos ni la cadena. Publicada con el OK del
 usuario («si dale con todo eso», 14/12).
 
@@ -15,7 +15,7 @@ Lo que trae:
   las carpetas de la v1 (`.zoka/<red>`) y dejaba las de Quantic en
   `.zoka/quantic-<red>-v3/wallets`, aunque el registro decía que las había
   borrado. Ahora vacía las dos.
-  - Sale de la rama `sacar-billetera` (`b647716`), **sin** el botón
+  - Sale de la rama `sacar-billetera` (`cc37a38`), **sin** el botón
     «Remove» de una billetera, que queda para la app de la mainnet.
   - Prueba nueva: `ClearAllDataTest`.
 

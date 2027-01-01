@@ -1,6 +1,6 @@
 # ZSilent 5.2.0: el nodo 5.2.0
 
-Preparada el 10/12/2026 en `release-5.2.0`, sobre la 5.1.8 (`f0144c5`). Lleva
+Preparada el 10/12/2026 en `release-5.2.0`, sobre la 5.1.8 (`7b1182d`). Lleva
 el nodo y `zokahd` 5.2.0 (`v5.2.0` del nodo, publicado el mismo día) y
 conserva Tor 0.4.9.14. No cambia billeteras, datos ni la cadena. Sube a 5.2.0
 y no a 5.1.9 porque la app y su nodo comparten los dos primeros números
@@ -48,14 +48,14 @@ Todo lo que hace falta ya está armado:
 | --- | --- |
 | MSI, manifiesto, sumas y firma | `build/release/5.2.0/publish/` de este worktree (`C:\tmp\zoka-wt\zsilent-520`) |
 | Texto de la release (inglés) | `build/release/5.2.0/release-body.md` |
-| Descarga en zoka.network | rama `zsilent-5.2.0` de zokaweb (`e1db859`) |
+| Descarga en zoka.network | rama `zsilent-5.2.0` de zokaweb (`19c0a60`) |
 | Aviso de Discord (borrador) | `ZOKA/discord-bot/notice.release-zsilent-5.2.0.json` |
 
 Pasos:
 
 1. **Comprobar que nada cambió.** En `publish/`, correr
    `sha256sum -c SHA256SUMS.txt` y `zoka release verify` sobre
-   `SHA256SUMS.txt`. Si `main` de zsilent-core avanzó desde `f0144c5`, rearmar
+   `SHA256SUMS.txt`. Si `main` de zsilent-core avanzó desde `7b1182d`, rearmar
    el MSI.
 2. **Código.**
    - `main` avanza a `release-5.2.0`, con la etiqueta `v5.2.0`;

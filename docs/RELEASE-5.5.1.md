@@ -1,7 +1,7 @@
 # ZSilent 5.5.1: el nodo 5.5.1 y dos arreglos de la billetera
 
 Preparada el 23/12/2026 en `release-5.5.1`, sobre la 5.5.0 publicada
-(`6f0b186`). Trae el nodo y `zokahd` 5.5.1 y sigue con Tor 0.4.9.14. Las
+(`c3460b8`). Trae el nodo y `zokahd` 5.5.1 y sigue con Tor 0.4.9.14. Las
 billeteras y la cadena quedan como estaban.
 
 ## Lo que trae
@@ -35,7 +35,7 @@ billeteras y la cadena quedan como estaban.
   - `QuanticWalletServiceE2ETest` no corrió, igual que con la 5.5.0.
 - **Armado:** el MSI lo armó `prepare-release.ps1 -Package -NodeRepoRoot
   C:\tmp\zoka-wt\revision-final -TorBundleDir
-  C:\ZOKA\third_party\tor\windows-x86_64`, sobre `f67a623`.
+  C:\ZOKA\third_party\tor\windows-x86_64`, sobre `62036a0`.
 - **Binarios dentro del MSI:** lo extraje con una instalación administrativa
   en una carpeta temporal, sin instalarlo en la PC. Trae:
   - `zoka.exe` `f8f6fec0…1eb` y `zokahd.exe` `e45faef2…615`, los del nodo

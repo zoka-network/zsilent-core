@@ -1,7 +1,7 @@
 # ZSilent 5.5.0: el nodo 5.5.0
 
 Preparada entre el 19 y el 22/12/2026 en `release-5.5.0`, sobre `main` (la
-5.4.1 publicada, `72d47c5`). Lleva el nodo y `zokahd` 5.5.0 y conserva Tor
+5.4.1 publicada, `be061fe`). Lleva el nodo y `zokahd` 5.5.0 y conserva Tor
 0.4.9.14. No cambia billeteras ni la cadena. Se publica con el OK del usuario
 del 18/12 («Publicarla completa»).
 

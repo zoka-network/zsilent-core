@@ -1,7 +1,7 @@
 # ZSilent 5.1.8: checkpoints por bloque
 
-Preparada el 7/12/2026 en `firma-cada-bloque`, sobre la 5.1.7 (`60b86bb`).
-Sin publicar ni instalar. Lleva el nodo y `zokahd` 5.1.6 (`df07409` del nodo),
+Preparada el 7/12/2026 en `firma-cada-bloque`, sobre la 5.1.7 (`5147b34`).
+Sin publicar ni instalar. Lleva el nodo y `zokahd` 5.1.6 (`fc3bed4` del nodo),
 y conserva Tor 0.4.9.14. No cambia billeteras, datos ni la cadena.
 
 La autoridad de dos de tres firma cada bloque con tres encima. Se esperan
