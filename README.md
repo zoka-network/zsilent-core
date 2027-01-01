@@ -48,9 +48,7 @@ The first implementation controls the existing Rust binaries through a local pro
 
 - No telemetry.
 - No private keys in logs.
-- JSON exports must be encrypted before being enabled.
 - Wallet history is local-first.
-- Remote node support is planned but disabled by default.
 
 ## First Run Flow
 
