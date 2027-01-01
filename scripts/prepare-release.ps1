@@ -83,6 +83,9 @@ if ($zokaVersion -ne $nodeSourceVersion -or $zokahdVersion -ne $nodeSourceVersio
     throw "Binary version mismatch: node source=$nodeSourceVersion, zoka=$zokaVersion, zokahd=$zokahdVersion. Rebuild both release binaries."
 }
 
+# Ningun binario sale con las carpetas de la PC que lo compilo.
+& (Join-Path $NodeRepoRoot "scripts\check-local-paths.ps1") -Path $zokaExe, $zokahdExe
+
 # Un ejecutable sin datos de version (producto, empresa, descripcion) es lo que
 # el modelo de Defender marca como PUA: paso el 02/07/2026 con un zoka.exe bajado
 # de GitHub. Los pone el build.rs del nodo; sin rc.exe compila sin ellos, y ese
@@ -108,7 +111,7 @@ try {
     $env:ZOKA_HOME = $previousZokaHome
 }
 if ($probeExit -ne 0 -or $probe -notmatch '"wallets"') {
-    throw "zoka.exe was built without the Zoka Quantic v2 wallet. Rebuild with: cargo build --release --features randomx,quantic-pq --bins"
+    throw "zoka.exe was built without the Zoka Quantic v2 wallet. Rebuild with: scripts\build-release.ps1"
 }
 
 $networkManifest = Join-Path $NodeRepoRoot "docs\quantic-testnet-v3-network.v1.json"
