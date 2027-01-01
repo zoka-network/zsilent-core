@@ -80,4 +80,6 @@ flows. Zoka Quantic wallets always have 24 words (256 bits).
 
 ## License
 
+Created and maintained by **Natosh Zoka**.
+
 [MIT](LICENSE). The bundled fonts keep their own licenses.
